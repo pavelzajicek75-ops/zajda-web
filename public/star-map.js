@@ -279,7 +279,7 @@ function fitCard(){
     while(card.scrollHeight>lim&&fs>12.5){fs-=.5;p.style.fontSize=fs+'px'}
     var te=card.querySelector('.tele');te.style.display='';if(card.scrollHeight>lim)te.style.display='none';card.style.overflowY='auto';
   }
-function select(i,keep){root.classList.add('sel');
+function select(i,keep){hideTip();root.classList.add('sel');
   sel=i;var m=M[i],z=mobile?Math.max(zoomHome*2.2,1.05):Math.max(zoomHome*1.45,.85);if(!keep)lockT=0;
   var cx=m.x,cy=m.y;
   if(mobile)cy=m.y+(VH*.5-VH*.235)/z;else cx=m.x-(VW*.30-VW/2)/z;
@@ -364,20 +364,54 @@ function zoomAt(px,py,f){
   var wx=(px-VW/2)/cam.z+cam.x,wy=(py-VH/2)/cam.z+cam.y;
   cam.z=clamp(cam.z*f,zoomHome*.75,zoomHome*9);cam.x=wx-(px-VW/2)/cam.z;cam.y=wy-(py-VH/2)/cam.z;tgt=null;
 }
+// ── Tooltip po najetí myší na hvězdu: datum, název, začátek textu, malé fotky ──
+var tipEl=null;
+function tipCss(){
+  if(document.getElementById('smap-tip-style'))return;
+  var st=document.createElement('style');st.id='smap-tip-style';
+  st.textContent='#smapTip{position:fixed;z-index:12;width:260px;max-width:calc(100vw - 24px);padding:12px 14px;border-radius:10px;pointer-events:none;opacity:0;transform:translateY(4px);transition:opacity .15s,transform .15s;background:rgba(8,10,22,.94);backdrop-filter:blur(8px);border:1px solid #1f3234;box-shadow:0 14px 40px rgba(0,0,0,.6);color:#cfeee9;font:13px/1.45 Space Grotesk,system-ui,sans-serif}'+
+  '#smapTip.on{opacity:1;transform:none}#smapTip small{display:block;color:#5ff0dc;letter-spacing:.12em;text-transform:uppercase;font-size:10.5px;margin-bottom:3px}'+
+  '#smapTip b{display:block;font-size:15px;line-height:1.3;color:#fff;margin-bottom:5px}#smapTip i{display:block;font-style:normal;color:#7f9a98;margin-bottom:8px}'+
+  '#smapTip .ph{display:flex;gap:5px;margin-bottom:6px}#smapTip .ph img{width:62px;height:62px;object-fit:cover;border-radius:6px;border:1px solid #1f3234}#smapTip em{display:block;font-style:normal;color:#f2b8ff;font-size:11.5px}';
+  document.head.appendChild(st);
+}
+function hideTip(){if(tipEl)tipEl.classList.remove('on')}
+function showTip(i,e){
+  if(i<0||sel>=0){hideTip();return}
+  tipCss();
+  if(!tipEl){tipEl=document.createElement('div');tipEl.id='smapTip';root.appendChild(tipEl)}
+  var m=M[i];
+  tipEl.textContent='';
+  var k=document.createElement('small');k.textContent='Milník '+(i+1)+' z '+N+(m.d?' · '+m.d:'');tipEl.appendChild(k);
+  var t=document.createElement('b');t.textContent=m.title;tipEl.appendChild(t);
+  var tx=String(m.text||'').replace(/\s+/g,' ').trim();
+  if(tx){var x=document.createElement('i');x.textContent=tx.length>110?tx.slice(0,108).replace(/\s\S*$/,'')+'…':tx;tipEl.appendChild(x)}
+  if(m.photos&&m.photos.length){
+    var ph=document.createElement('div');ph.className='ph';
+    m.photos.slice(0,3).forEach(function(u){var im=document.createElement('img');im.alt='';im.decoding='async';im.src=(typeof deriveThumbUrl==='function'&&deriveThumbUrl(u))||u;im.onerror=function(){if(im.src!==u)im.src=u};ph.appendChild(im)});
+    tipEl.appendChild(ph);
+    if(m.photos.length>3){var more=document.createElement('em');more.textContent='📷 +'+(m.photos.length-3)+' dalších fotek';tipEl.appendChild(more)}
+  }
+  var W=tipEl.offsetWidth||260,H=tipEl.offsetHeight||120,px=sx(m.x),py=sy(m.y),gap=22;
+  var left=px+gap+W>window.innerWidth-12?px-gap-W:px+gap;
+  tipEl.style.left=Math.max(12,left)+'px';
+  tipEl.style.top=clamp(py-H/2,12,window.innerHeight-H-12)+'px';
+  tipEl.classList.add('on');
+}
 function pick(px,py){
   var best=-1,bd=1e9;
   for(var i=0;i<N;i++){var m=M[i];if(m.ap<.6)continue;var d=Math.hypot(sx(m.x)-px,sy(m.y)-py);if(d<Math.max(26,pr(m)*1.8)&&d<bd){bd=d;best=i}}
   return best;
 }
 cv.addEventListener('pointerdown',function(e){
-  cv.setPointerCapture(e.pointerId);ptrs[e.pointerId]={x:e.clientX,y:e.clientY};
+  hideTip();cv.setPointerCapture(e.pointerId);ptrs[e.pointerId]={x:e.clientX,y:e.clientY};
   var ids=Object.keys(ptrs);
   if(ids.length===1){drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y};moved=false}
   else if(ids.length===2){var a=ptrs[ids[0]],b=ptrs[ids[1]];pinch=Math.hypot(a.x-b.x,a.y-b.y);moved=true}
 });
 cv.addEventListener('pointermove',function(e){
   var p=ptrs[e.pointerId];
-  if(!p){if(e.pointerType==='mouse'){var h=pick(e.clientX,e.clientY);if(h!==hov){hov=h;cv.style.cursor=h>=0?'pointer':'grab'}}return}
+  if(!p){if(e.pointerType==='mouse'){var h=pick(e.clientX,e.clientY);if(h!==hov){hov=h;cv.style.cursor=h>=0?'pointer':'grab';showTip(h,e)}}return}
   p.x=e.clientX;p.y=e.clientY;var ids=Object.keys(ptrs);
   if(ids.length===2){
     var a=ptrs[ids[0]],b=ptrs[ids[1]],d=Math.hypot(a.x-b.x,a.y-b.y);
@@ -390,6 +424,7 @@ cv.addEventListener('pointermove',function(e){
   cam.x=drag.cx-dx/cam.z;cam.y=drag.cy-dy/cam.z;
   cam.x=clamp(cam.x,L.x0-500,L.x1+500);cam.y=clamp(cam.y,-250,1250);
 });
+cv.addEventListener('pointerleave',function(){hov=-1;hideTip()});
 function up(e){
   var was=ptrs[e.pointerId];delete ptrs[e.pointerId];pinch=0;
   if(Object.keys(ptrs).length===1){var id=Object.keys(ptrs)[0];drag={x:ptrs[id].x,y:ptrs[id].y,cx:cam.x,cy:cam.y};moved=true}

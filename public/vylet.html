@@ -84,6 +84,27 @@
     .vy-ntip:before { display: none !important; }
     .vy-notes { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
     .vy-notes span { font-size: 13px; padding: 4px 10px; border-radius: 14px; background: rgba(255,211,107,.14); border: 1px solid rgba(255,211,107,.4); color: #ffe9b0; }
+    .vy-sum { max-width: 760px; margin: 0 auto 26px; padding: 16px 18px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px solid var(--panel-border); }
+    .vy-sum h2 { margin: 0 0 10px; font: 700 15px 'Space Grotesk', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--nova, #2fe6c9); }
+    .vy-facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+    .vy-facts span { padding: 6px 12px; border-radius: 16px; background: rgba(255,255,255,.07); font: 600 13.5px 'Space Grotesk', sans-serif; }
+    .vy-sum ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+    .vy-sum li { font-size: 14px; line-height: 1.45; color: #e6e1f5; }
+    .vy-sum li b { color: var(--parchment, #f8f5ef); }
+    .vy-readbtn { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; min-height: 44px; padding: 8px 20px; border-radius: 24px; border: 1px solid var(--ember); background: rgba(255,122,69,.16); color: var(--parchment); font: 700 14px 'Space Grotesk', sans-serif; cursor: pointer; }
+    .vy-ph { width: 46px; height: 46px; border-radius: 50%; border: 3px solid #fff; background-size: cover; background-position: center; box-shadow: 0 4px 14px rgba(0,0,0,.55); cursor: zoom-in; }
+    html.reading .vy-map-wrap { position: fixed; top: 0; left: 0; right: 0; z-index: 20; margin: 0; padding: 6px 12px 10px; background: linear-gradient(#0b0b1a 86%, transparent); }
+    html.reading body { padding-top: calc(32vh + 24px); }
+    html.reading .page-header, html.reading .nav-bar { display: none; }
+    html.reading #vyMap { height: 32vh; }
+    html.reading .vy-legend, html.reading .vy-mapnote { display: none; }
+    .rd-part { max-width: 720px; margin: 0 auto 44px; scroll-margin-top: 36vh; }
+    .rd-part h2 { margin: 0 0 4px; font: 700 26px/1.2 'Space Grotesk', sans-serif; }
+    .rd-meta { margin: 0 0 16px; color: var(--mist); font-size: 13.5px; }
+    .rd-body { font-size: 17px; line-height: 1.75; color: #ebe8f5; }
+    .rd-body img { max-width: 100%; height: auto; border-radius: 12px; }
+    .rd-body iframe, .rd-body video { max-width: 100%; }
+    .rd-sep { text-align: center; color: var(--mist); margin: -18px 0 30px; letter-spacing: .4em; }
     html.embed body { background: transparent; }
     html.embed .nav-bar, html.embed .bg, html.embed .stars, html.embed .skip-link { display: none !important; }
     html.embed .page-header { padding-top: 16px; }
@@ -262,6 +283,21 @@
         });
       });
 
+      /* 📸 Náhledy fotek u zastávek (jen při přiblížení, ať mapa nebývá přeplněná). */
+      var phLayer = L.layerGroup();
+      if (window.PhotoStops) legs.forEach(function (g, i) {
+        g.forEach(function (p, k) {
+          var ph = []; try { ph = PhotoStops.photosForStop(list[i], k, 3); } catch (e) {}
+          if (!ph.length) return;
+          var mk = L.marker(p.ll, { icon: L.divIcon({ className: '', html: '<div class="vy-ph" style="background-image:url(&quot;' + String(ph[0]).replace(/["'()\\]/g, '') + '&quot;)"></div>', iconSize: [46, 46], iconAnchor: [60, 52] }), zIndexOffset: 300, keyboard: false });
+          mk.on('click', function () { if (window.PhotoViewer) PhotoViewer.open(ph, 0); });
+          mk.addTo(phLayer);
+        });
+      });
+      function syncPh() { var on = map.getZoom() >= 9; if (on && !map.hasLayer(phLayer)) phLayer.addTo(map); if (!on && map.hasLayer(phLayer)) map.removeLayer(phLayer); }
+      map.on('zoomend', syncPh); syncPh();
+      window.__vyFocus = function (i) { try { focus(i); } catch (e) {} };
+
       /* 💬 Vlastní poznámky autora (článek.mapNotes): bublinka u zastávky nebo uprostřed úseku cesty. */
       var nCount = 0; list.forEach(function (a) { nCount += (Array.isArray(a.mapNotes) ? a.mapNotes.length : 0); });
       legs.forEach(function (g, i) {
@@ -333,6 +369,56 @@
     var d1 = fmt(arts[0].date || arts[0].created), d2 = fmt(arts[arts.length - 1].date || arts[arts.length - 1].created);
     document.getElementById('vySub').textContent = arts.length + ' ' + (arts.length === 1 ? 'díl' : (arts.length < 5 ? 'díly' : 'dílů')) + (np ? ' • ' + np + ' ' + (np === 1 ? 'místo' : (np < 5 ? 'místa' : 'míst')) : '') + (d1 ? ' • ' + d1 + (d2 && d2 !== d1 ? ' – ' + d2 : '') : '');
     tl.textContent = '';
+    /* 🧾 Souhrn výletu: čísla + všechny tvoje poznámky v pořadí cesty + tlačítko „Číst vcelku“. */
+    (function () {
+      var lg = legsOf(arts), kmT = 0, prevP = null, nPts = 0;
+      lg.forEach(function (g) { g.forEach(function (p) { if (prevP) kmT += km(prevP, p.ll); prevP = p.ll; nPts++; }); });
+      var t1 = ts(arts[0]), t2 = ts(arts[arts.length - 1]), days = (t1 && t2) ? Math.round((t2 - t1) / 864e5) + 1 : 0;
+      var sum = document.createElement('section'); sum.className = 'vy-sum'; sum.id = 'vySum';
+      var h = document.createElement('h2'); h.textContent = '🧾 Souhrn cesty'; sum.appendChild(h);
+      var fs = document.createElement('div'); fs.className = 'vy-facts';
+      [arts.length + ' ' + (arts.length === 1 ? 'díl' : arts.length < 5 ? 'díly' : 'dílů'), kmT > 1 ? '🛣️ ' + Math.round(kmT) + ' km' : '', days > 0 ? '🗓️ ' + days + ' ' + (days === 1 ? 'den' : days < 5 ? 'dny' : 'dní') : '', nPts ? '📍 ' + nPts + ' ' + (nPts === 1 ? 'zastávka' : nPts < 5 ? 'zastávky' : 'zastávek') : ''].filter(Boolean).forEach(function (t) { var sp = document.createElement('span'); sp.textContent = t; fs.appendChild(sp); });
+      sum.appendChild(fs);
+      var ol = document.createElement('ol');
+      arts.forEach(function (a, i) {
+        var items = [];
+        if (Array.isArray(a.stops) && a.stops.length >= 2) a.stops.forEach(function (p) { if (p && p.note) items.push([p.place || '', p.note]); }); else if (a.placeNote) items.push([a.place || '', a.placeNote]);
+        (Array.isArray(a.mapNotes) ? a.mapNotes : []).forEach(function (n) { if (n && n.text) items.push(['', (n.icon || '💬') + ' ' + n.text]); });
+        items.forEach(function (it) { var li = document.createElement('li'); var b = document.createElement('b'); b.textContent = (i + 1) + '. ' + (it[0] ? it[0] + ': ' : ''); li.appendChild(b); li.appendChild(document.createTextNode('💬 ' + it[1].replace(/^💬 /, ''))); ol.appendChild(li); });
+      });
+      if (ol.childNodes.length) { var h3 = document.createElement('div'); h3.style.cssText = 'font:600 13px "Space Grotesk",sans-serif;color:var(--mist);margin:0 0 6px'; h3.textContent = 'Z cesty:'; sum.appendChild(h3); sum.appendChild(ol); }
+      if (arts.length > 1) { var rb = document.createElement('button'); rb.type = 'button'; rb.className = 'vy-readbtn'; rb.id = 'vyReadBtn'; rb.textContent = '📖 Číst celý výlet po sobě'; rb.onclick = function () { toggleRead(true); }; sum.appendChild(rb); }
+      tl.parentNode.insertBefore(sum, tl);
+    })();
+    /* 📖 Čtení celého výletu: díly pod sebou, mapa nahoře ukazuje, kde zrovna jsi. */
+    var readOn = false, io = null;
+    async function toggleRead(on) {
+      readOn = on; document.documentElement.classList.toggle('reading', on);
+      var host = document.getElementById('vyRead'), btn = document.getElementById('vyReadBtn');
+      if (!on) { if (host) host.remove(); tl.hidden = false; document.getElementById('vySum').hidden = false; if (io) io.disconnect(); try { history.replaceState(null, '', location.pathname + location.search.replace(/[?&]read=1/, '')); } catch (e) {} window.scrollTo({ top: 0 }); return; }
+      tl.hidden = true; document.getElementById('vySum').hidden = true;
+      host = document.createElement('div'); host.id = 'vyRead';
+      var top = document.createElement('div'); top.style.cssText = 'max-width:720px;margin:0 auto 18px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap';
+      var back = document.createElement('button'); back.type = 'button'; back.className = 'vy-readbtn'; back.style.marginTop = '0'; back.textContent = '← Zpět na přehled výletu'; back.onclick = function () { toggleRead(false); }; top.appendChild(back); host.appendChild(top);
+      tl.parentNode.insertBefore(host, tl);
+      for (var i = 0; i < arts.length; i++) {
+        var a = arts[i], full = a;
+        if (!a.content) { try { var r = await fetch('/api/articles/get?id=' + encodeURIComponent(a.id)); if (r.ok) full = await r.json(); } catch (e) {} }
+        var part = document.createElement('article'); part.className = 'rd-part'; part.id = 'rd-' + i; part.setAttribute('data-i', i);
+        var h = document.createElement('h2'); h.textContent = (i + 1) + '. ' + (a.title || 'Bez názvu'); part.appendChild(h);
+        var m = document.createElement('div'); m.className = 'rd-meta'; m.textContent = [fmt(a.date || a.created), a.place ? '📍 ' + a.place : ''].filter(Boolean).join(' • '); part.appendChild(m);
+        var bd = document.createElement('div'); bd.className = 'rd-body'; bd.innerHTML = full.content || ''; part.appendChild(bd);
+        var ln = document.createElement('a'); ln.href = '/article?id=' + encodeURIComponent(a.id); ln.textContent = 'Otevřít tenhle díl samostatně →'; ln.style.cssText = 'display:inline-block;margin-top:14px;color:var(--ember);font-weight:600;text-decoration:none'; if (EMBED) ln.target = '_top'; part.appendChild(ln);
+        host.appendChild(part);
+        if (i < arts.length - 1) { var sp = document.createElement('div'); sp.className = 'rd-sep'; sp.textContent = '✦ ✦ ✦'; host.appendChild(sp); }
+      }
+      if (io) io.disconnect();
+      io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting && window.__vyFocus) window.__vyFocus(+e.target.getAttribute('data-i')); }); }, { rootMargin: '-38% 0px -55% 0px' });
+      host.querySelectorAll('.rd-part').forEach(function (x) { io.observe(x); });
+      if (window.__vyFocus) window.__vyFocus(0);
+      window.scrollTo({ top: 0 });
+      try { history.replaceState(null, '', location.pathname + location.search + (location.search ? '&' : '?') + 'read=1'); } catch (e) {}
+    }
     arts.forEach(function (a, i) {
       var it = document.createElement('div'); it.className = 'tl-item';
       var dot = document.createElement('div'); dot.className = 'tl-dot'; dot.textContent = i + 1;
@@ -353,6 +439,7 @@
       c.appendChild(b); it.id = 'vy-' + i; it.appendChild(dot); it.appendChild(c); tl.appendChild(it);
     });
     try { drawMap(arts); } catch (e) { /* mapa je bonus — karty fungují i bez ní */ }
+    if (/[?&]read=1/.test(location.search) && arts.length > 1) toggleRead(true);
     if (EMBED) document.querySelectorAll('a.tl-card').forEach(function (x) { x.target = '_top'; });
   });
   </script>
