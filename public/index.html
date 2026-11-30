@@ -249,6 +249,18 @@
     .panel-scroll::-webkit-scrollbar-track { background: rgba(20,21,38,0.3); border-radius: 3px; }
     .panel-scroll::-webkit-scrollbar-thumb { background: var(--nova); border-radius: 3px; }
     .sub-block { margin-bottom: 4px; }
+    .sub-menu { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin-top: 4px; }
+    .sub-tile { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-height: 120px; padding: 14px 16px; border-radius: 16px; overflow: hidden; cursor: pointer; text-align: left; font: inherit; color: var(--parchment, #f8f5ef); background: linear-gradient(160deg, rgba(255,255,255,.07), rgba(255,255,255,.02)); border: 1px solid rgba(255,255,255,.14); border-left: 4px solid var(--c, #ff7a45); }
+    .sub-tile:hover, .sub-tile:focus-visible { border-color: var(--c, #ff7a45); transform: translateY(-2px); }
+    .sub-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .38; z-index: 0; }
+    .sub-tile > * { position: relative; z-index: 1; }
+    .sub-tile b { font: 700 17px/1.25 'Space Grotesk', sans-serif; text-shadow: 0 2px 8px rgba(0,0,0,.7); }
+    .sub-tile small { margin-top: 4px; font-size: 12.5px; color: #e6e1f5; text-shadow: 0 1px 6px rgba(0,0,0,.8); }
+    .sub-tile.all { --c: #9aa3c0; min-height: 70px; }
+    .sub-back { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; min-height: 40px; border-radius: 20px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); color: inherit; font: 600 13px 'Space Grotesk', sans-serif; cursor: pointer; }
+    .sub-detail-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; }
+    .sub-detail-head .sub-mapbtn2 { margin-left: auto; padding: 8px 14px; border-radius: 20px; border: 1px solid var(--ember, #ff7a45); background: rgba(255,122,69,.15); color: inherit; font: 700 13px 'Space Grotesk', sans-serif; cursor: pointer; }
+    .panel-cover { cursor: pointer; }
     .sub-title {
       color: var(--ember); font-size: 12.5px; font-weight: 600; padding: 8px 8px;
       cursor: pointer; display: flex; justify-content: space-between; align-items: center;
@@ -1251,19 +1263,76 @@
         '<span class="sub-meta"><span class="sub-count">' + dilu(arts.length) + '</span><span class="sub-mapbtn">🗺️ Mapa výletu</span></span></div>' +
         '<div class="sub-articles">' + renderArticleList(arts, order) + '</div></div>';
     }
-    function openTrip(secId, subId, name) {
+    /* === Okna (sekce, výlet, mapa) v historii prohlížeče ===
+       Tlačítko / gesto „zpět“ zavře nejvrchnější okno (místo odchodu z webu) a po návratu z článku se
+       sekce otevře znovu na stejném místě. Stav je v history.state.mh a v adrese jako #o=sec|id,trip|sec|sub. */
+    var MH = (function () {
+      function cur() { return (history.state && Array.isArray(history.state.mh)) ? history.state.mh : []; }
+      function url(st) { return location.pathname + location.search + (st.length ? '#o=' + st.map(encodeURIComponent).join(',') : ''); }
+      function openNow(it) { var p = it.split('|'); return p[0] === 'trip' ? isTripOpen() : isMapOpen(); }
+      function isSec(x) { return x.indexOf('sec|') === 0 || x.indexOf('sub|') === 0; }
+      return {
+        cur: cur,
+        push: function (it) { var st = cur(); if (st[st.length - 1] === it) return; st = st.concat(it); try { history.pushState({ mh: st }, '', url(st)); } catch (e) {} },
+        replaceTop: function (it) { var st = cur().slice(0, -1).concat(it); try { history.replaceState({ mh: st }, '', url(st)); } catch (e) {} },
+        /* Zavření z UI: když okno je na vrcholu zásobníku, vrať se v historii (zavře ho popstate). */
+        back: function (it) { var st = cur(); if (st.length && st[st.length - 1] === it) { history.back(); return true; } return false; },
+        /* Zavření okna sekce: vrať se přes všechny kroky (rozcestník i detail) najednou. */
+        closeSection: function () { var st = cur(), n = 0; while (n < st.length && isSec(st[st.length - 1 - n])) n++; if (n > 0) { history.go(-n); return true; } return false; },
+        sync: function (st) {
+          if (isTripOpen() && !st.some(function (x) { return x.indexOf('trip|') === 0; })) closeTripReal();
+          if (isMapOpen() && st.indexOf('map') < 0) closeMapReal();
+          var sx = st.filter(isSec), last = sx[sx.length - 1];
+          if (!last && currentModalSectionId) closeSectionReal();
+          if (last) {
+            var q = last.split('|'), want = q[0] === 'sub' ? q[2] : null;
+            if (currentModalSectionId !== q[1]) openSectionModal(q[1], getSectionName(q[1]), true, want);
+            else if ((currentModalSubId || null) !== want) { currentModalSubId = want; renderSectionModalContent(); }
+          }
+          st.forEach(function (it) {
+            if (isSec(it) || openNow(it)) return; var p = it.split('|');
+            if (p[0] === 'trip') openTrip(p[1], p[2], '', true);
+            else if (p[0] === 'map') openTravelMapModal(true);
+          });
+        },
+        restore: function () {
+          var st = cur();
+          if (!st.length) { var m = /^#o=(.+)$/.exec(location.hash || ''); if (m) { try { st = decodeURIComponent(m[1]).split(','); } catch (e) { st = []; } } }
+          st = st.filter(function (x) { return /^(sec\|[^|,]+|sub\|[^|,]+\|[^|,]+|trip\|[^|,]+\|[^|,]+|map)$/.test(x); });
+          if (!st.length) return;
+          try { history.replaceState({ mh: st }, '', url(st)); } catch (e) {}
+          MH.sync(st);
+        }
+      };
+    })();
+    window.addEventListener('popstate', function () { MH.sync(MH.cur()); });
+    window.addEventListener('hashchange', function () { if (!MH.cur().length && /^#o=/.test(location.hash)) MH.restore(); });
+    function isTripOpen() { var ov = document.getElementById('tripOverlay'); return !!(ov && ov.classList.contains('open')); }
+    function isMapOpen() { var ov = document.getElementById('travelMapModalOverlay'); return !!(ov && ov.classList.contains('open')); }
+
+    var tripKey = '';
+    function openTrip(secId, subId, name, fromHistory) {
       var ov = document.getElementById('tripOverlay'), fr = document.getElementById('tripFrame');
       if (!ov || !fr) return;
+      tripKey = 'trip|' + secId + '|' + subId;
+      if (!fromHistory) MH.push(tripKey);
+      if (!name) { getSubsectionNameMap().then(function (m) { var n = m && m[secId + ':' + subId]; if (n) document.getElementById('tripTitle').textContent = '🧭 ' + n; }).catch(function () {}); }
       var url = '/vylet?s=' + encodeURIComponent(secId) + '&sub=' + encodeURIComponent(subId);
       document.getElementById('tripTitle').textContent = '🧭 ' + (name || 'Výlet');
       document.getElementById('tripOpen').href = url;
-      fr.src = url + '&embed=1';
+      /* location.replace: změna src iframe by přidala záznamy do historie celé stránky a rozbila tlačítko Zpět. */
+      try { fr.contentWindow.location.replace(url + '&embed=1'); } catch (e) { fr.src = url + '&embed=1'; }
       ov.classList.add('open'); ov.setAttribute('aria-hidden', 'false'); document.body.style.overflow = 'hidden';
     }
     function closeTrip() {
+      if (!isTripOpen()) return;
+      if (tripKey && MH.back(tripKey)) return;
+      closeTripReal();
+    }
+    function closeTripReal() {
       var ov = document.getElementById('tripOverlay'); if (!ov || !ov.classList.contains('open')) return;
       ov.classList.remove('open'); ov.setAttribute('aria-hidden', 'true');
-      var fr = document.getElementById('tripFrame'); if (fr) fr.src = 'about:blank';
+      var fr = document.getElementById('tripFrame'); if (fr) { try { fr.contentWindow.location.replace('about:blank'); } catch (e) { fr.src = 'about:blank'; } }
       document.body.style.overflow = '';
     }
     (function () {
@@ -1319,13 +1388,16 @@
     // nastavuje se v adminu), ruční klik ho pro tenhle pohled přebije všude.
     var modalSortOverridden = false;
 
-    async function openSectionModal(sectionId, sectionName) {
+    var currentModalSubId = null; /* null = rozcestník podsekcí (nebo rovnou seznam, když sekce podsekce nemá); '*' = všechny články; jinak id podsekce */
+    async function openSectionModal(sectionId, sectionName, fromHistory, subId) {
       var overlay = document.getElementById('sectionModalOverlay');
       var titleEl = document.getElementById('sectionModalTitle');
       var scrollEl = document.getElementById('sectionModalScroll');
       var sortToggle = document.getElementById('sectionModalSortToggle');
       if (!overlay || !titleEl || !scrollEl) return;
 
+      currentModalSubId = subId || null;
+      if (!fromHistory) MH.push(subId ? 'sub|' + sectionId + '|' + subId : 'sec|' + sectionId);
       currentModalSectionId = sectionId;
       currentModalSectionName = sectionName;
       // Řazení se při každém otevření resetuje na výchozí (nejnovější) —
@@ -1346,6 +1418,11 @@
       document.body.style.overflow = 'hidden';
 
       await renderSectionModalContent();
+      /* Návrat z článku: vrať scroll v seznamu tam, kde jsem skončil. */
+      try {
+        var sv = JSON.parse(sessionStorage.getItem('secScroll') || 'null');
+        if (fromHistory && sv && sv.id === sectionId) scrollEl.scrollTop = sv.top;
+      } catch (e) {}
     }
 
     /* Znovu vykreslí obsah aktuálně otevřeného modalu sekce s aktuálním
@@ -1364,7 +1441,27 @@
         html += '<a href="/mapa.html" class="travel-map-link">🗺️ Zobrazit na mapě →</a>';
       }
 
-      if (!subs.length) {
+      var titleEl2 = document.getElementById('sectionModalTitle');
+      function artsOf(sub) { return allArticles.filter(function (a) { return a.sectionId != null && a.subsectionId != null && String(a.sectionId) === String(sectionId) && String(a.subsectionId) === String(sub.id || ''); }); }
+      var drill = subs.length && currentModalSubId && currentModalSubId !== '*' ? subs.filter(function (x) { return String(x.id) === String(currentModalSubId); })[0] : null;
+      if (titleEl2) titleEl2.textContent = drill ? currentModalSectionName + ' › ' + (drill.name || '') : currentModalSectionName;
+      if (subs.length && !currentModalSubId) {
+        /* Rozcestník: vyber podsekci / výlet. */
+        var tiles = '';
+        subs.forEach(function (sub, i) {
+          var n = artsOf(sub).length; if (!n) return;
+          tiles += '<button type="button" class="sub-tile" data-sub="' + escapeHtml(String(sub.id || '')) + '" style="--c:' + SUB_PAL[i % SUB_PAL.length] + '">' +
+            (sub.coverUrl ? '<img src="' + escapeHtml(sub.coverUrl) + '" alt="" loading="lazy">' : '') +
+            '<b>' + (n > 1 ? '🧭 ' : '') + escapeHtml(sub.name || '') + '</b><small>' + (n > 1 ? dilu(n) : '1 článek') + '</small></button>';
+        });
+        var loose = allArticles.filter(function (a) { return a.sectionId != null && String(a.sectionId) === String(sectionId); }).length;
+        html += tiles ? '<div class="sub-menu">' + tiles + '<button type="button" class="sub-tile all" data-sub="*"><b>📚 Všechny články</b><small>' + loose + ' celkem</small></button></div>' : '<div class="no-articles">Žádné články</div>';
+      } else if (drill) {
+        var dArts = artsOf(drill), dOrder = modalSortOverridden ? currentModalSortOrder : (drill.sortOrder || 'newest');
+        html += '<div class="sub-detail-head"><button type="button" class="sub-back" data-back="1">← Podsekce</button>' +
+          (dArts.length > 1 ? '<button type="button" class="sub-mapbtn2" data-trip="' + escapeHtml(String(drill.id || '')) + '">🗺️ Mapa výletu</button>' : '') + '</div>' +
+          renderArticleList(dArts, dOrder);
+      } else if (!subs.length) {
         var articles = allArticles.filter(function(a) {
           var secId = a.sectionId;
           if (secId == null) return false;
@@ -1393,22 +1490,32 @@
       }
 
       scrollEl.innerHTML = html;
+      scrollEl.scrollTop = 0;
       wireSubBlocks(scrollEl);
+      scrollEl.querySelectorAll('.sub-tile').forEach(function (t) { t.addEventListener('click', function () {
+        var sid = t.getAttribute('data-sub'); MH.push('sub|' + sectionId + '|' + sid); currentModalSubId = sid; renderSectionModalContent(); }); });
+      var bk = scrollEl.querySelector('[data-back]'); if (bk) bk.addEventListener('click', function () { history.back(); });
+      var tb = scrollEl.querySelector('[data-trip]'); if (tb) tb.addEventListener('click', function () { openTrip(sectionId, tb.getAttribute('data-trip'), '', false); });
       var travelLinkInModal = scrollEl.querySelector('.travel-map-link');
       if (travelLinkInModal) {
         travelLinkInModal.addEventListener('click', function(e) {
           e.preventDefault();
-          closeSectionModal();
-          openTravelMapModal();
+          closeSectionReal(); MH.replaceTop('map');
+          openTravelMapModal(true);
         });
       }
     }
 
     function closeSectionModal() {
+      if (!currentModalSectionId) return;
+      if (MH.closeSection()) return;
+      closeSectionReal();
+    }
+    function closeSectionReal() {
       var overlay = document.getElementById('sectionModalOverlay');
       if (overlay) overlay.classList.remove('open');
       document.body.style.overflow = '';
-      currentModalSectionId = null;
+      currentModalSectionId = null; currentModalSubId = null;
     }
 
     function haversineKm(lat1, lon1, lat2, lon2) {
@@ -1538,7 +1645,11 @@
       var sortToggle = document.getElementById('sectionModalSortToggle');
       if (closeBtn) closeBtn.addEventListener('click', closeSectionModal);
       if (overlay) overlay.addEventListener('click', function(e) { if (e.target === overlay) closeSectionModal(); });
-      document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeSectionModal(); });
+      document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && !isTripOpen() && !isMapOpen()) closeSectionModal(); });
+      var sc = document.getElementById('sectionModalScroll');
+      if (sc) sc.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('a[href]') && currentModalSectionId) { try { sessionStorage.setItem('secScroll', JSON.stringify({ id: currentModalSectionId, top: sc.scrollTop })); } catch (x) {} }
+      });
       if (sortToggle) {
         sortToggle.querySelectorAll('button').forEach(function(btn) {
           btn.addEventListener('click', function() {
@@ -1561,9 +1672,10 @@
       catch (e) { return ''; }
     }
 
-    async function openTravelMapModal() {
+    async function openTravelMapModal(fromHistory) {
       var overlay = document.getElementById('travelMapModalOverlay');
       if (!overlay) return;
+      if (!fromHistory) MH.push('map');
       overlay.classList.add('open');
       document.body.style.overflow = 'hidden';
       if (!travelMapInitialized) {
@@ -1585,6 +1697,11 @@
     }
 
     function closeTravelMapModal() {
+      if (!isMapOpen()) return;
+      if (MH.back('map')) return;
+      closeMapReal();
+    }
+    function closeMapReal() {
       var overlay = document.getElementById('travelMapModalOverlay');
       if (overlay) overlay.classList.remove('open');
       document.body.style.overflow = '';
@@ -1595,7 +1712,7 @@
       var closeBtn = document.getElementById('travelMapModalClose');
       if (closeBtn) closeBtn.addEventListener('click', closeTravelMapModal);
       if (overlay) overlay.addEventListener('click', function(e) { if (e.target === overlay) closeTravelMapModal(); });
-      document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeTravelMapModal(); });
+      document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && !isTripOpen()) closeTravelMapModal(); });
     }
 
     /* travel-map-core.js (34 KB) se stahuje až při prvním otevření mapy, ne s úvodní stránkou. */
@@ -1872,6 +1989,9 @@
             if (url) PhotoSpeed.set(img, url);
           });
 
+          img.title = 'Otevřít sekci ' + sec.name; img.setAttribute('role', 'button'); img.tabIndex = 0;
+          img.addEventListener('click', function () { openSectionModal(sec.id, sec.name); });
+          img.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSectionModal(sec.id, sec.name); } });
           var body = document.createElement('div');
           body.className = 'panel-body';
           body.innerHTML = '<h3>' + escapeHtml(sec.name) + '<span class="en">' + escapeHtml(sec.nameEn) + '</span></h3>' +
@@ -1943,7 +2063,7 @@
                 var openThisModal = function(e) {
                   e.stopPropagation();
                   e.preventDefault();
-                  openSectionModal(sec.id, sec.name);
+                  openSectionModal(sec.id, sec.name, false, '*');
                 };
                 showAllEl.addEventListener('click', openThisModal);
                 showAllEl.addEventListener('keydown', function(e) {
@@ -1996,7 +2116,7 @@
           };
         }
       } catch (e) {}
-      buildSections();
+      Promise.resolve(buildSections()).then(function () { try { MH.restore(); } catch (e) { console.error(e); } });
     });
     initSiteSearch();
     /* === ŽIVÝ TIKER REAKCÍ ===
