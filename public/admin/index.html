@@ -31,7 +31,6 @@
   <button class="ribbon-tab" data-tab="admin" onclick="showTab('admin')">🛠️ ADMIN</button>
   <button class="ribbon-tab" data-tab="overview" onclick="showTab('overview')">📊 Přehledy</button>
   <button class="ribbon-tab" data-tab="tools" onclick="showTab('tools')">🧰 Nástroje</button>
-  <button class="ribbon-tab" type="button" onclick="location.href='rychly-zapis.html'" title="Zápis zastávky z cesty: poloha, fotka, poznámka">⚡ Rychlý zápis</button>
 </nav>
 
 <div class="ribbon-toolbar" id="ribbonToolbar">
@@ -156,6 +155,7 @@
 
   <div class="ribbon-group" data-for="articles">
     <button class="btn btn-blue btn-sm" data-key="newArticle" onclick="resetArticleForm()">➕ Nový článek</button>
+    <button class="btn btn-sm" data-key="quickEntry" onclick="location.href='rychly-zapis.html'" title="Zápis zastávky z cesty: poloha, fotka, poznámka">⚡ Rychlý zápis</button>
     <button class="btn btn-sm" data-key="previewArticle" onclick="previewArticle()">👁 Náhled</button>
     <button class="btn btn-sm" data-key="selectAllArticles" onclick="selectAllArticles()">☑️ Vybrat vše</button>
     <button class="btn btn-sm" data-key="selectNoneArticles" onclick="clearArticleSelection()">◻️ Zrušit výběr</button>
