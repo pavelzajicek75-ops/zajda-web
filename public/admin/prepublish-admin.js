@@ -8,6 +8,10 @@
     if (!p.coverUrl) out.push('titulní fotka');
     if (!(p.tags && p.tags.length)) out.push('štítek (tag)');
     if (!(p.excerpt || '').trim()) out.push('perex (krátký popis pro sdílení)');
+    /* Díl výletu bez polohy se na mapě výletu neukáže. */
+    var hasPt = Number.isFinite(Number(p.lat)) && p.lat !== null && p.lat !== '' && Number.isFinite(Number(p.lng)) && p.lng !== null && p.lng !== '';
+    var nStops = Array.isArray(p.stops) ? p.stops.length : 0;
+    if (p.subsectionId && !hasPt && nStops < 2) out.push('poloha / zastávky na mapě (je to díl výletu)');
     return out;
   }
   // Vrací true = pokračuj v ukládání.

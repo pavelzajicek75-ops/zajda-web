@@ -14,6 +14,11 @@ export async function onRequestPost(context) {
     const key = `gallery-${galleryId}/${id}.${ext}`;
     const buffer = await file.arrayBuffer();
     await env.PHOTOS_R2.put(key, buffer, { httpMetadata: { contentType: file.type || 'image/jpeg' } });
+    // Zrcadlo: kopie do druhého bucketu hned při nahrání (viz photos/mirror.js). Na pozadí — nezdržuje odpověď a selhání nevadí.
+    if (env.QUOTES_R2) {
+      const copy = env.QUOTES_R2.put('photo-mirror/' + key, buffer, { httpMetadata: { contentType: file.type || 'image/jpeg' } }).catch(e => console.error('Zrcadlení fotky selhalo:', e));
+      if (context.waitUntil) context.waitUntil(copy);
+    }
 
     // Náhled se ukládá pod STEJNÝM klíčem, jen s prefixem "thumbs/" —
     // frontend (deriveThumbUrl v dashboard-core.js/shared.js) si tuhle
