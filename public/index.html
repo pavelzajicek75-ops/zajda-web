@@ -56,7 +56,7 @@
   <link rel="preload" href="/fonts/space-grotesk-latin-ext-700-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/inter-latin-ext-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/fonts.css?v=20261024">
-  <link rel="stylesheet" href="/shared.css?v=20261035">
+  <link rel="stylesheet" href="/shared.css?v=20261036">
   <style>
     .title-block {
       position: relative; z-index: 10; text-align: center;
@@ -531,7 +531,7 @@
     }
     .section-modal-overlay.open { display: flex; }
     .section-modal-box {
-      width: 100%; max-width: 640px; max-height: 82vh;
+      width: 100%; max-width: 640px; height: 82vh; height: min(82dvh, 780px); /* pevná výška: okno při přepnutí rozcestník ↔ detail neskáče */
       background: var(--void-2); border: 1px solid var(--panel-border);
       border-radius: 20px; box-shadow: 0 30px 80px rgba(0,0,0,0.6);
       display: flex; flex-direction: column; overflow: hidden;
@@ -539,9 +539,10 @@
     .section-modal-header {
       display: flex; align-items: center; justify-content: space-between;
       padding: 1.1rem 1.4rem; border-bottom: 1px solid rgba(140,150,255,0.14); flex-shrink: 0;
-      flex-wrap: wrap; gap: 0.6rem;
+      flex-wrap: nowrap; gap: 0.6rem; min-height: 64px;
     }
     .section-modal-header h2 {
+      flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       font-family: 'Space Grotesk', sans-serif; font-size: 19px; font-weight: 600; color: var(--parchment);
     }
     .section-modal-close {
@@ -679,7 +680,7 @@
       .section-panel { width: 100%; max-width: none; flex: none; }
       .panel-scroll { max-height: 300px; }
       .search-panel { max-width: none; }
-      .section-modal-box { max-height: 88vh; }
+      .section-modal-box { height: 88vh; height: 88dvh; max-height: none; }
     }
   </style>
 <script>

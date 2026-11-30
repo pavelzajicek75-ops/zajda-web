@@ -58,7 +58,8 @@ body {
 }
 
 /* === HVĚZDNÉ POZADÍ === */
-.stars { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+.stars { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; } /* bez overflow by hvězdy u pravého okraje roztahovaly stránku do stran (mobil „ujíždí“) */
+html { overflow-x: clip; }
 .star {
   position: absolute; width: 2px; height: 2px; background: #fff; border-radius: 50%;
   opacity: 0; animation: twinkle var(--dur) ease-in-out infinite; animation-delay: var(--del);
