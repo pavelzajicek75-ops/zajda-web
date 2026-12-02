@@ -149,6 +149,11 @@
     var msg = '✅ Hotovo: ' + done + ' fotek' + (fail ? ', ' + fail + ' se nepodařilo' : '') + (job.cancel ? ' (přerušeno)' : '') + '.';
     if (opt.save === 'replace' && done && before) msg += ' Velikost: ' + fmtMB(before) + ' → ' + fmtMB(after) + ' (ušetřeno ' + fmtMB(Math.max(0, before - after)) + ').';
     stat.textContent = msg; toast(msg, fail ? 'error' : 'success');
+    if (opt.save === 'replace') {   // stejná adresa → prohlížeč by držel starou verzi; vynutit nové stažení (plná i náhled)
+      stat.textContent = msg + ' Obnovuju náhledy…';
+      await Promise.all(list.flatMap(function (p) { var t = typeof deriveThumbUrl === 'function' ? deriveThumbUrl(p.url) : p.url; return [p.url, t].map(function (u) { return fetch(u, { cache: 'reload' }).then(function (r) { return r.blob(); }).catch(function () {}); }); }));
+      stat.textContent = msg;
+    }
     try { await loadGallery(); if (typeof renderGallery === 'function') renderGallery(); } catch (e) {}
   }
 

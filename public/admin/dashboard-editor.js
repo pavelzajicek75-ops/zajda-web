@@ -1213,11 +1213,12 @@ function renderCropRect() {
 })();
 
 function applyCrop() {
-  if (!ED.img || ED.crop === 'free' || !ED.cropRect) return;
+  if (!ED.img || ED.crop === 'free' || !ED.cropRect) return Promise.resolve(false);
   const preview = $('editPreview'), pW = preview.clientWidth, pH = preview.clientHeight;
   const r = ED.cropRect, sc = ED.scale;
   const outW = Math.round(r.w / sc), outH = Math.round(r.h / sc);
-  if (outW < 2 || outH < 2) { showToast('Ořez je příliš malý.', 'info'); return; }
+  if (outW < 2 || outH < 2) { showToast('Ořez je příliš malý.', 'info'); return Promise.resolve(false); }
+  return new Promise(resolveCrop => {
   /* Ořez se kreslí přesně tak, jak je fotka vidět v náhledu (včetně otočení a narovnání). */
   const canvas = document.createElement('canvas');
   canvas.width = outW; canvas.height = outH;
@@ -1242,9 +1243,12 @@ function applyCrop() {
       ED.cropRect = null;
       scheduleToneRegeneration();
       renderPresetSwatches();
+      resolveCrop(true);
     };
+    newImg.onerror = () => resolveCrop(false);
     newImg.src = url;
   }, 'image/png');
+  });
 }
 /* =========================================================
    DASHBOARD EDITOR — ČÁST 3/5
@@ -1387,6 +1391,11 @@ async function renderEditorCanvas() {
 
 async function saveEditor(mode) {
   if (!ED.img) return;
+  /* Ořezový rámeček je nastavený, ale „Použít ořez“ se nekliklo → použij ho teď, ať se ořez při uložení neztratí. */
+  if (ED.crop !== 'free' && ED.cropRect) {
+    const okCrop = await applyCrop();
+    if (!okCrop) { showToast('Ořez se nepodařilo použít — fotka se neuložila.', 'error'); return; }
+  }
   const out = await renderEditorCanvas();
   if (!out) return;
   /* Ukládá se JPEG (ne PNG): PNG v plném rozlišení má desítky MB a na řadě telefonů se ve fotogalerii a v článcích nenačte. */
@@ -1416,6 +1425,7 @@ async function saveEditor(mode) {
   fd.append('oldKey', ED.photo.key);
   fd.append('mode', mode);
   if (thumbBlob) fd.append('thumb', thumbBlob, 'thumb.jpg');
+  const ED_savedPhoto = ED.photo;
   try {
     await uploadWithRetry(fd, 3);
   } catch (e) {
@@ -1423,8 +1433,15 @@ async function saveEditor(mode) {
     return;
   }
   closeEditor();
+  /* Adresa přepsané fotky je stejná → prohlížeč by dál ukazoval starou verzi z cache. Vynutíme stažení nové (plná i náhled). */
+  if (mode === 'replace' && ED_savedPhoto) {
+    const u = ED_savedPhoto.url, tu = typeof deriveThumbUrl === 'function' ? deriveThumbUrl(u) : u;
+    await Promise.all([u, tu].filter((x, i, a) => x && a.indexOf(x) === i).map(x => fetch(x, { cache: 'reload' }).then(r => r.blob()).catch(() => {})));
+  }
   await loadGallery();
-  showToast('Fotka uložena', 'success');
+  try { if (typeof loadStats === 'function') loadStats(); } catch (e) {}
+  try { if (typeof renderGallery === 'function') renderGallery(); } catch (e) {}
+  showToast(mode === 'replace' ? 'Originál přepsán upravenou fotkou' : 'Fotka uložena jako nová', 'success');
 }
 
 /* === WYSIWYG TOOLBAR === */
