@@ -31,7 +31,7 @@
    Při každé výraznější změně webu zvyš SW_VERSION o kousek níž — vynutí
    to smazání staré cache a čerstvé stažení všeho. */
 
-const SW_VERSION = 'v89';
+const SW_VERSION = 'v91';
 const SHELL_CACHE = 'zajda-shell-' + SW_VERSION;
 const RUNTIME_CACHE = 'zajda-runtime-' + SW_VERSION;
 // Články uložené čtenářem „na offline“ (offline-save.js). Jméno je bez verze,
@@ -106,7 +106,12 @@ self.addEventListener('fetch', function (event) {
   // Sdílení z mobilu (POST z manifest.json → share_target): soubory a text uložíme
   // do schránky a přesměrujeme do administrace, kde z nich uděláš koncept.
   if (request.method === 'POST' && new URL(request.url).pathname === '/share-target') {
-    event.respondWith(handleShareTarget(request));
+    event.respondWith(handleShareTarget(request, '/admin/?shared=1'));
+    return;
+  }
+  // Totéž pro aplikaci „Rychlý zápis“ (admin/zapis.webmanifest): fotky z galerie rovnou do zápisu.
+  if (request.method === 'POST' && new URL(request.url).pathname === '/admin/zapis-share') {
+    event.respondWith(handleShareTarget(request, '/admin/rychly-zapis.html?shared=1'));
     return;
   }
   // Ukládání/mazání (POST/PUT/DELETE) necachovat, nechat vždy projít na síť.
@@ -119,6 +124,12 @@ self.addEventListener('fetch', function (event) {
   // síti/vlastní cache prohlížeče.
   const sameOrigin = url.origin === self.location.origin;
   if (!sameOrigin && !isImageRequest(request, url)) return;
+
+  // Rychlý zápis se musí otevřít i bez signálu (v terénu): síť napřed, záloha z cache.
+  if (sameOrigin && (url.pathname === '/admin/rychly-zapis.html' || url.pathname === '/admin/zapis.webmanifest')) {
+    event.respondWith(networkFirst(request, SHELL_CACHE));
+    return;
+  }
 
   if (sameOrigin && isAdminRequest(url)) return; // admin necachovat vůbec
 
@@ -150,7 +161,7 @@ function isCacheable(response) {
   return !!response && (response.ok || response.type === 'opaque');
 }
 
-async function handleShareTarget(request) {
+async function handleShareTarget(request, redirectTo) {
   try {
     const fd = await request.formData();
     const cache = await caches.open(SHARE_CACHE);
@@ -167,7 +178,7 @@ async function handleShareTarget(request) {
     }
     await cache.put('/__share/meta', new Response(JSON.stringify(meta), { headers: { 'Content-Type': 'application/json' } }));
   } catch (e) { /* i když se něco nepovede, otevři admin */ }
-  return Response.redirect(new URL('/admin/?shared=1', self.location.origin).href, 303);
+  return Response.redirect(new URL(redirectTo || '/admin/?shared=1', self.location.origin).href, 303);
 }
 
 // Záloha pro případ, že není síť: uložené články „na offline“.

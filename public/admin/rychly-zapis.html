@@ -4,6 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
+  <link rel="manifest" href="/admin/zapis.webmanifest">
+  <meta name="theme-color" content="#0b0b1a">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <title>Rychlý zápis — Zajda</title>
   <style>
     :root { --bg:#0b0b1a; --panel:#15162b; --line:#2a2c4d; --ink:#f3f0ff; --mute:#9aa3c0; --ember:#ff7a45; --ok:#86efac; }
@@ -25,13 +28,17 @@
     .msg { margin-top: 16px; padding: 12px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); font-size: 15px; display: none; }
     .msg.ok { display: block; border-color: var(--ok); } .msg.err { display: block; border-color: #f87171; color: #fecaca; } .msg.info { display: block; }
     a { color: var(--ember); }
+    .queue { margin-top: 14px; padding: 12px 14px; border-radius: 12px; border: 1px dashed var(--ember); font-size: 14px; display: none; }
+    .queue.on { display: block; }
+    .netbar { font-size: 12.5px; color: var(--mute); margin: 0 0 10px; }
   </style>
 </head>
 <body>
 <main>
   <h1>⚡ Rychlý zápis</h1>
-  <p class="sub">Zastávka na cestě: poloha, fotka a pár vět. Uloží se jako <b>koncept</b>, doma ho doladíš.</p>
+  <p class="sub">Zastávka na cestě: poloha, fotka a pár vět. Zveřejní se hned, nebo se uloží jako koncept, který doma doladíš.</p>
 
+  <div class="netbar" id="netbar"></div>
   <button type="button" class="sec" id="geoBtn" style="margin-top:0">📍 Zjistit moji polohu</button>
   <div class="coords" id="coords"></div>
 
@@ -52,7 +59,9 @@
   <label for="title">Název (nepovinný)</label>
   <input id="title" placeholder="Doplní se z místa">
 
-  <button type="button" id="save">💾 Uložit jako koncept</button>
+  <label style="display:flex;gap:10px;align-items:center;font-weight:600;margin-top:18px"><input type="checkbox" id="pub" style="width:auto"> 🌍 Po odeslání rovnou zveřejnit na webu</label>
+  <button type="button" id="save" style="margin-top:10px">💾 Uložit</button>
+  <div class="queue" id="queue"><span id="queueTxt"></span><button type="button" class="sec" id="flushBtn">📤 Odeslat čekající teď</button></div>
   <div class="msg" id="msg"></div>
   <p class="sub" style="margin-top:22px"><a href="/admin/index.html">← Zpět do administrace</a></p>
 </main>
@@ -62,48 +71,154 @@
   var $ = function (id) { return document.getElementById(id); };
   var token = ''; try { token = localStorage.getItem('token') || ''; } catch (e) {}
   if (!token) { location.href = '/admin/login.html'; return; }
-  var lat = null, lng = null, files = [], busy = false;
+  var lat = null, lng = null, files = [], metas = [], busy = false, flushing = false;
   function msg(t, c) { var m = $('msg'); m.className = 'msg ' + (c || 'info'); m.textContent = t; }
   function auth(h) { h = h || {}; h.Authorization = 'Bearer ' + token; return h; }
+  function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 
-  /* Poloha + pojmenování místa (OpenStreetMap Nominatim; když nevyjde, stačí napsat ručně). */
+  /* ---------- Service worker: aplikace se otevře i bez signálu ---------- */
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').then(function () { return navigator.serviceWorker.ready; })
+      .then(function () { try { fetch(location.pathname, { cache: 'reload' }).catch(function () {}); fetch('/admin/zapis.webmanifest').catch(function () {}); } catch (e) {} })
+      .catch(function () {});
+  }
+  function netState() { $('netbar').textContent = navigator.onLine ? '' : '📴 Bez signálu — zápis se uloží do telefonu a odešle se, až se připojíš.'; }
+  window.addEventListener('offline', netState);
+  window.addEventListener('online', function () { netState(); flush(); });
+  netState();
+
+  /* ---------- Fronta zápisů v telefonu (IndexedDB) ---------- */
+  var dbp = null;
+  function db() {
+    if (dbp) return dbp;
+    dbp = new Promise(function (res, rej) {
+      if (!window.indexedDB) { rej(new Error('IndexedDB není k dispozici')); return; }
+      var r = indexedDB.open('zajda-zapis', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('q', { keyPath: 'id', autoIncrement: true }); };
+      r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); };
+    });
+    return dbp;
+  }
+  function tx(mode, fn) {
+    return db().then(function (d) { return new Promise(function (res, rej) {
+      var t = d.transaction('q', mode), st = t.objectStore('q'), out = fn(st);
+      t.oncomplete = function () { res(out && out.result); }; t.onerror = t.onabort = function () { rej(t.error); };
+    }); });
+  }
+  function qAdd(job) { return tx('readwrite', function (st) { return st.add(job); }); }
+  function qPut(job) { return tx('readwrite', function (st) { return st.put(job); }); }
+  function qDel(id) { return tx('readwrite', function (st) { st.delete(id); }); }
+  function qAll() { return tx('readonly', function (st) { return st.getAll(); }).then(function (a) { return a || []; }); }
+  async function qShow() {
+    try {
+      var a = await qAll();
+      $('queue').className = 'queue' + (a.length ? ' on' : '');
+      $('queueTxt').textContent = a.length ? '📥 Čeká na odeslání: ' + a.length + ' zápis' + (a.length > 1 ? (a.length < 5 ? 'y' : 'ů') : '') + ' (uložené v telefonu).' : '';
+    } catch (e) {}
+  }
+
+  /* ---------- EXIF: poloha a čas pořízení z fotky (čte se PŘED zmenšením — canvas EXIF maže) ---------- */
+  function readExif(buf) {
+    var out = {};
+    try {
+      var v = new DataView(buf);
+      if (v.getUint16(0) !== 0xFFD8) return out;
+      var off = 2;
+      while (off + 4 < v.byteLength) {
+        var mk = v.getUint16(off), len = v.getUint16(off + 2);
+        if (mk === 0xFFE1 && v.getUint32(off + 4) === 0x45786966) { parseTiff(v, off + 10, out); break; }
+        if ((mk & 0xFF00) !== 0xFF00 || mk === 0xFFDA) break;
+        off += 2 + len;
+      }
+    } catch (e) {}
+    return out;
+  }
+  function parseTiff(v, t, out) {
+    var le = v.getUint16(t) === 0x4949;
+    var u16 = function (o) { return v.getUint16(o, le); }, u32 = function (o) { return v.getUint32(o, le); };
+    var typeSize = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1 };
+    function ifd(o) {
+      var n = u16(t + o), tags = {};
+      for (var i = 0; i < n; i++) {
+        var e = t + o + 2 + i * 12, tag = u16(e), type = u16(e + 2), cnt = u32(e + 4), sz = (typeSize[type] || 1) * cnt;
+        tags[tag] = { type: type, cnt: cnt, off: sz > 4 ? t + u32(e + 8) : e + 8 };
+      }
+      return tags;
+    }
+    function ascii(tg) { var s = ''; for (var i = 0; i < tg.cnt - 1; i++) s += String.fromCharCode(v.getUint8(tg.off + i)); return s; }
+    function rats(tg) { var a = []; for (var i = 0; i < tg.cnt; i++) { var d = u32(tg.off + i * 8 + 4); a.push(d ? u32(tg.off + i * 8) / d : 0); } return a; }
+    var r = ifd(u32(t + 4));
+    if (r[0x8769]) { var ex = ifd(u32(r[0x8769].off)); var dt = ex[0x9003] || ex[0x9004]; if (dt) out.taken = ascii(dt); }
+    if (!out.taken && r[0x0132]) out.taken = ascii(r[0x0132]);
+    if (r[0x8825]) {
+      var g = ifd(u32(r[0x8825].off));
+      if (g[2] && g[4]) {
+        var la = rats(g[2]), lo = rats(g[4]), ns = ascii(g[1] || { cnt: 2, off: 0 }) , ew = g[3] ? ascii(g[3]) : 'E';
+        var la1 = la[0] + la[1] / 60 + la[2] / 3600, lo1 = lo[0] + lo[1] / 60 + lo[2] / 3600;
+        if (g[1] && ns === 'S') la1 = -la1; if (ew === 'W') lo1 = -lo1;
+        if (isFinite(la1) && isFinite(lo1) && (la1 || lo1)) { out.lat = +la1.toFixed(5); out.lng = +lo1.toFixed(5); }
+      }
+    }
+  }
+  async function exifOf(file) {
+    try { return readExif(await file.slice(0, 262144).arrayBuffer()); } catch (e) { return {}; }
+  }
+  function takenMs(m) { var x = m && m.taken && /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/.exec(m.taken); return x ? new Date(+x[1], +x[2] - 1, +x[3], +x[4], +x[5], +x[6]).getTime() : null; }
+
+  async function geocode(la, ln) {
+    try {
+      var r = await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&accept-language=cs&lat=' + la + '&lon=' + ln);
+      var a = (await r.json()).address || {};
+      return a.city || a.town || a.village || a.hamlet || a.suburb || a.county || '';
+    } catch (e) { return ''; }
+  }
+
+  /* ---------- Poloha z telefonu ---------- */
   $('geoBtn').onclick = function () {
     if (!navigator.geolocation) { msg('Tenhle prohlížeč polohu neumí — napiš místo ručně.', 'err'); return; }
     $('coords').textContent = 'Zjišťuju…';
     navigator.geolocation.getCurrentPosition(async function (p) {
       lat = +p.coords.latitude.toFixed(5); lng = +p.coords.longitude.toFixed(5);
       $('coords').textContent = '📍 ' + lat + ', ' + lng + ' (přesnost ~' + Math.round(p.coords.accuracy) + ' m)';
-      if ($('place').value.trim()) return;
-      try {
-        var r = await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&accept-language=cs&lat=' + lat + '&lon=' + lng);
-        var a = (await r.json()).address || {};
-        var n = a.city || a.town || a.village || a.hamlet || a.suburb || a.county || '';
-        if (n) $('place').value = n;
-      } catch (e) { /* ručně */ }
+      if (!$('place').value.trim()) { var n = await geocode(lat, lng); if (n && !$('place').value.trim()) $('place').value = n; }
     }, function (e) { $('coords').textContent = ''; msg('Polohu se nepodařilo zjistit (' + (e && e.message || 'zamítnuto') + '). Povol ji v nastavení prohlížeče, nebo napiš místo ručně.', 'err'); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
   };
 
-  /* Sekce a podsekce. */
+  /* ---------- Sekce a podsekce (offline se zkusí poslední uložené) ---------- */
+  function cached(key, v) { try { if (v) localStorage.setItem(key, JSON.stringify(v)); else return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) {} return null; }
+  async function getJson(url, key) {
+    try { var j = await (await fetch(url)).json(); if (Array.isArray(j)) { cached(key, j); return j; } } catch (e) {}
+    return cached(key) || [];
+  }
   (async function () {
-    try {
-      var secs = await (await fetch('/api/sections/list')).json();
-      (Array.isArray(secs) ? secs : []).forEach(function (s) { var o = document.createElement('option'); o.value = s.id; o.textContent = s.name; $('sec').appendChild(o); });
-      try { var last = JSON.parse(localStorage.getItem('quickLast') || 'null'); if (last && last.sec) { $('sec').value = last.sec; await loadSubs(); $('sub').value = last.sub || ''; } } catch (e) {}
-    } catch (e) {}
+    var secs = await getJson('/api/sections/list', 'quickSecs');
+    secs.forEach(function (s) { var o = document.createElement('option'); o.value = s.id; o.textContent = s.name; $('sec').appendChild(o); });
+    try { var last = JSON.parse(localStorage.getItem('quickLast') || 'null'); if (last && last.sec) { $('sec').value = last.sec; await loadSubs(); $('sub').value = last.sub || ''; } } catch (e) {}
   })();
   async function loadSubs() {
     $('sub').innerHTML = '<option value="">(samostatný zápis)</option>';
     if (!$('sec').value) return;
-    try { var subs = await (await fetch('/api/subsections/by-section?sectionId=' + encodeURIComponent($('sec').value))).json();
-      (Array.isArray(subs) ? subs : []).forEach(function (s) { var o = document.createElement('option'); o.value = s.id; o.textContent = '🧭 ' + s.name; $('sub').appendChild(o); }); } catch (e) {}
+    var subs = await getJson('/api/subsections/by-section?sectionId=' + encodeURIComponent($('sec').value), 'quickSubs:' + $('sec').value);
+    subs.forEach(function (s) { var o = document.createElement('option'); o.value = s.id; o.textContent = '🧭 ' + s.name; $('sub').appendChild(o); });
   }
   $('sec').onchange = loadSubs;
 
-  $('photos').onchange = function () {
-    files = Array.prototype.slice.call(this.files || []);
+  /* ---------- Fotky: výběr, EXIF, náhledy ---------- */
+  async function setFiles(list) {
+    files = Array.prototype.slice.call(list || []);
     $('thumbs').textContent = '';
     files.slice(0, 12).forEach(function (f) { var im = document.createElement('img'); im.src = URL.createObjectURL(f); im.onload = function () { URL.revokeObjectURL(im.src); }; $('thumbs').appendChild(im); });
-  };
+    metas = await Promise.all(files.map(exifOf));
+    var withGps = metas.filter(function (m) { return m.lat != null; });
+    if (withGps.length && lat === null) {
+      lat = withGps[0].lat; lng = withGps[0].lng;
+      $('coords').textContent = '📷 Poloha z fotky: ' + lat + ', ' + lng + ' (' + withGps.length + ' z ' + files.length + ' fotek má GPS)';
+      if (!$('place').value.trim()) { var n = await geocode(lat, lng); if (n && !$('place').value.trim()) $('place').value = n; }
+    } else if (files.length && !withGps.length && lat === null) {
+      $('coords').textContent = 'Fotky nemají GPS — použij „Zjistit moji polohu“.';
+    }
+  }
+  $('photos').onchange = function () { setFiles(this.files); };
 
   function toBlob(file, max, q) {
     return new Promise(function (res, rej) {
@@ -118,15 +233,51 @@
       im.src = u;
     });
   }
-  async function upload(file) {
-    var full = await toBlob(file, 2000, 0.85), thumb = await toBlob(file, 480, 0.75), fd = new FormData();
-    var base = (file.name || 'foto').replace(/\.[^.]+$/, '');
-    fd.append('file', full, base + '.jpg'); fd.append('thumb', thumb, base + '.jpg'); fd.append('galleryId', 'main');
+  function isNet(e) { return e && (e.name === 'TypeError' || e.isNet); }
+
+  async function uploadBlobs(ph) {
+    var fd = new FormData();
+    fd.append('file', ph.full, ph.base + '.jpg'); fd.append('thumb', ph.thumb, ph.base + '.jpg'); fd.append('galleryId', 'main');
     var r = await fetch('/api/photos/upload', { method: 'POST', headers: auth(), body: fd });
     var j = await r.json().catch(function () { return {}; });
+    if (r.status === 401) { var e = new Error('Přihlášení vypršelo — přihlas se znovu.'); e.auth = true; throw e; }
     if (!r.ok || !j.url) throw new Error(j.error || ('Nahrání fotky selhalo (' + r.status + ')'));
     return j.url;
   }
+  async function createArticle(job, urls) {
+    var content = (job.note ? '<p>' + esc(job.note).replace(/\n/g, '<br>') + '</p>' : '') + urls.map(function (u) { return '<p><img src="' + u + '" alt=""></p>'; }).join('');
+    var body = { title: job.title || job.place || 'Zastávka ' + job.date, content: content, published: !!job.pub, sectionId: job.sec, subsectionId: job.sub, date: job.date, place: job.place, placeNote: job.note.slice(0, 200), coverUrl: urls[0] || '' };
+    if (job.lat != null && job.lng != null) { body.lat = job.lat; body.lng = job.lng; }
+    var r = await fetch('/api/articles/create', { method: 'POST', headers: auth({ 'Content-Type': 'application/json' }), body: JSON.stringify(body) });
+    var j = await r.json().catch(function () { return {}; });
+    if (r.status === 401) { var e = new Error('Přihlášení vypršelo — přihlas se znovu.'); e.auth = true; throw e; }
+    if (!r.ok) throw new Error(j.error || ('Uložení selhalo (' + r.status + ')'));
+  }
+  /* Odešle jednu úlohu; nahrané fotky si pamatuje (job.urls), takže po výpadku se nenahrávají dvakrát. */
+  async function send(job, progress) {
+    job.urls = job.urls || [];
+    for (var i = job.urls.length; i < job.photos.length; i++) {
+      if (progress) progress('Nahrávám fotku ' + (i + 1) + ' z ' + job.photos.length + '…');
+      job.urls.push(await uploadBlobs(job.photos[i]));
+      if (job.id) { try { await qPut(job); } catch (e) {} }
+    }
+    if (progress) progress(job.pub ? 'Zveřejňuju…' : 'Ukládám koncept…');
+    await createArticle(job, job.urls);
+  }
+  async function flush() {
+    if (flushing || !navigator.onLine) return;
+    flushing = true;
+    try {
+      var all = await qAll(), done = 0;
+      for (var i = 0; i < all.length; i++) {
+        try { await send(all[i], function (t) { msg('📤 Odesílám uložené (' + (i + 1) + '/' + all.length + '): ' + t); }); await qDel(all[i].id); done++; }
+        catch (e) { if (e.auth) { msg('⚠️ ' + e.message, 'err'); break; } if (isNet(e)) break; msg('⚠️ Uložený zápis se nepodařilo odeslat: ' + e.message, 'err'); break; }
+      }
+      if (done) msg('✅ Odesláno z fronty: ' + done + '. Najdeš je v administraci (zveřejněné i na webu).', 'ok');
+    } catch (e) {}
+    flushing = false; qShow();
+  }
+  $('flushBtn').onclick = flush;
 
   $('save').onclick = async function () {
     if (busy) return;
@@ -134,24 +285,52 @@
     if (!place && !note && !files.length) { msg('Napiš aspoň místo, poznámku nebo přidej fotku.', 'err'); return; }
     busy = true; $('save').disabled = true;
     try {
-      var urls = [];
-      for (var i = 0; i < files.length; i++) { msg('Nahrávám fotku ' + (i + 1) + ' z ' + files.length + '…'); urls.push(await upload(files[i])); }
-      msg('Ukládám koncept…');
-      var esc = function (t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
-      var content = (note ? '<p>' + esc(note).replace(/\n/g, '<br>') + '</p>' : '') + urls.map(function (u) { return '<p><img src="' + u + '" alt=""></p>'; }).join('');
-      var d = new Date(), date = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-      var body = { title: $('title').value.trim() || place || 'Zastávka ' + date, content: content, published: false, sectionId: $('sec').value, subsectionId: $('sub').value, date: date, place: place, placeNote: note.slice(0, 200), coverUrl: urls[0] || '' };
-      if (lat !== null && lng !== null) { body.lat = lat; body.lng = lng; }
-      var r = await fetch('/api/articles/create', { method: 'POST', headers: auth({ 'Content-Type': 'application/json' }), body: JSON.stringify(body) });
-      var j = await r.json().catch(function () { return {}; });
-      if (r.status === 401) { msg('Přihlášení vypršelo — přihlas se znovu.', 'err'); setTimeout(function () { location.href = '/admin/login.html'; }, 1500); return; }
-      if (!r.ok) throw new Error(j.error || ('Uložení selhalo (' + r.status + ')'));
+      /* fotky: seřadit podle času pořízení, zmenšit */
+      var idx = files.map(function (_, i) { return i; });
+      idx.sort(function (a, b) { var x = takenMs(metas[a]), y = takenMs(metas[b]); return x == null || y == null ? a - b : x - y; });
+      var photos = [];
+      for (var k = 0; k < idx.length; k++) {
+        msg('Připravuju fotku ' + (k + 1) + ' z ' + idx.length + '…');
+        var f = files[idx[k]], m = metas[idx[k]] || {};
+        photos.push({ full: await toBlob(f, 2000, 0.85), thumb: await toBlob(f, 480, 0.75), base: (f.name || 'foto').replace(/\.[^.]+$/, ''), lat: m.lat != null ? m.lat : null, lng: m.lng != null ? m.lng : null });
+      }
+      var first = idx.length ? takenMs(metas[idx[0]]) : null, d = new Date(first || Date.now());
+      var job = { pub: $('pub').checked, title: $('title').value.trim(), place: place, note: note, sec: $('sec').value, sub: $('sub').value, lat: lat, lng: lng, photos: photos, urls: [],
+        date: d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'), at: Date.now() };
+      var queued = false;
+      try { await send(job, msg); }
+      catch (e) {
+        if (!isNet(e) && navigator.onLine) throw e;
+        job.id = undefined; delete job.id; await qAdd(job); queued = true;
+      }
       try { localStorage.setItem('quickLast', JSON.stringify({ sec: $('sec').value, sub: $('sub').value })); } catch (e) {}
-      msg('✅ Uloženo jako koncept' + (lat === null ? ' (bez souřadnic — zastávku na mapě doplníš doma)' : '') + '. Můžeš přidat další zastávku.', 'ok');
-      $('place').value = ''; $('note').value = ''; $('title').value = ''; $('photos').value = ''; $('thumbs').textContent = ''; files = []; lat = lng = null; $('coords').textContent = '';
-    } catch (e) { msg('⚠️ ' + e.message, 'err'); }
-    busy = false; $('save').disabled = false;
+      msg(queued ? '📥 Bez signálu — uloženo v telefonu, po připojení se samo odešle' + (job.pub ? ' a zveřejní na webu.' : ' jako koncept.') : (job.pub ? '✅ Zveřejněno na webu' : '✅ Uloženo jako koncept') + (job.lat == null ? ' (bez souřadnic — zastávku na mapě doplníš doma)' : '') + '. Můžeš přidat další zastávku.', 'ok');
+      $('place').value = ''; $('note').value = ''; $('title').value = ''; $('photos').value = ''; $('thumbs').textContent = ''; files = []; metas = []; lat = lng = null; $('coords').textContent = '';
+    } catch (e) {
+      if (e.auth) { msg('⚠️ ' + e.message, 'err'); setTimeout(function () { location.href = '/admin/login.html'; }, 1500); }
+      else msg('⚠️ ' + e.message, 'err');
+    }
+    busy = false; $('save').disabled = false; qShow();
   };
+
+  /* ---------- „Sdílet do Zajdy“ z galerie telefonu ---------- */
+  (async function () {
+    if (!/[?&]shared=1/.test(location.search) || !window.caches) return;
+    try {
+      var c = await caches.open('zajda-share-inbox'), mr = await c.match('/__share/meta');
+      if (!mr) return;
+      var meta = await mr.json(), list = [];
+      for (var i = 0; i < meta.files.length; i++) { var fr = await c.match(meta.files[i].key); if (fr) { var b = await fr.blob(); list.push(new File([b], meta.files[i].name, { type: meta.files[i].type })); } }
+      var t = [meta.title, meta.text, meta.url].filter(Boolean).join('\n'); if (t && !$('note').value) $('note').value = t.slice(0, 1000);
+      if (list.length) { await setFiles(list); msg('📷 Přidáno ' + list.length + ' fotek ze sdílení. Doplň místo a ulož.', 'info'); }
+      var old = await c.keys(); await Promise.all(old.map(function (k) { return c.delete(k); }));
+      history.replaceState(null, '', location.pathname);
+    } catch (e) {}
+  })();
+
+  try { $('pub').checked = localStorage.getItem('quickPub') === '1'; } catch (e) {}
+  $('pub').onchange = function () { try { localStorage.setItem('quickPub', this.checked ? '1' : '0'); } catch (e) {} };
+  qShow(); flush();
 })();
 </script>
 </body>

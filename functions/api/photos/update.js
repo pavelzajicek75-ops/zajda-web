@@ -30,6 +30,11 @@ export async function onRequestPost(context) {
 
     const buffer = await file.arrayBuffer();
     await env.PHOTOS_R2.put(key, buffer, { httpMetadata: { contentType: file.type || 'image/jpeg' } });
+    // Zrcadlo (záloha v druhém bucketu) se při přepsání aktualizuje taky, ať v něm nezůstává starý, těžký originál.
+    if (env.QUOTES_R2 && mode === 'replace' && oldKey) {
+      const copy = env.QUOTES_R2.put('photo-mirror/' + key, buffer, { httpMetadata: { contentType: file.type || 'image/jpeg' } }).catch(e => console.error('Zrcadlení fotky selhalo:', e));
+      if (context.waitUntil) context.waitUntil(copy);
+    }
 
     if (thumb && typeof thumb !== 'string') {
       try {
