@@ -39,6 +39,13 @@
     document.head.appendChild(s);
   }
 
+  function presetOptions() {
+    try {
+      var mine = [], own = [];
+      Object.keys(FILTER_PRESETS).forEach(function (k) { if (k === 'none') return; var o = '<option value="preset:' + k + '">' + (PRESET_LABELS[k] || k) + '</option>'; (k.indexOf('u_') === 0 ? mine : own).push(o); });
+      return (mine.length ? '<optgroup label="⭐ Moje předvolby">' + mine.join('') + '</optgroup>' : '') + '<optgroup label="Styly">' + own.join('') + '</optgroup>';
+    } catch (e) { return ''; }
+  }
   function cloneFilters() { return JSON.parse(JSON.stringify(ED.filters)); }
 
   function open() {
@@ -55,7 +62,7 @@
       '<div class="pb-box"><div class="pb-head"><span>📋 Použít na další fotky</span><button class="btn btn-sm" id="pbX">✕</button></div>' +
       '<div class="pb-body">' +
       '<div class="pb-opts">' +
-      '<div><label class="pb-l">Co použít</label><select id="pbMode"><option value="same">Stejné úpravy jako na otevřené fotce</option><option value="auto">Auto – pro každou fotku zvlášť vypočítat</option></select></div>' +
+      '<div><label class="pb-l">Co použít</label><select id="pbMode"><option value="same">Stejné úpravy jako na otevřené fotce</option><option value="auto">Auto – pro každou fotku zvlášť vypočítat</option>' + presetOptions() + '</select></div>' +
       '<div><label class="pb-l">Velikost výsledku</label><select id="pbSize"><option value="2000">2000 px (doporučeno – šetří místo)</option><option value="fullhd">Full HD (1920 × 1080)</option><option value="max">Původní rozlišení</option></select></div>' +
       '<div><label class="pb-l">Jak uložit</label><select id="pbSave"><option value="replace">♻️ Přepsat originály (původní se drží 3 dny)</option><option value="new">💾 Uložit jako nové kopie (originály zůstanou)</option></select></div>' +
       '</div>' +
@@ -88,7 +95,9 @@
     $('pbGo').onclick = function () {
       var c = chosen(); if (!c.length) { toast('Vyber aspoň jednu fotku.', 'info'); return; }
       if ($('pbSave').value === 'replace' && !confirm('Přepsat ' + c.length + ' originálů upravenými fotkami? Původní zůstanou zálohované 3 dny.')) return;
-      run(c, { mode: $('pbMode').value, size: $('pbSize').value, save: $('pbSave').value, filters: snapshot }, m);
+      var md = $('pbMode').value, fl = snapshot;
+      if (md.indexOf('preset:') === 0) { fl = JSON.parse(JSON.stringify(Object.assign({}, FILTER_PRESETS.none, FILTER_PRESETS[md.slice(7)]))); md = 'same'; }
+      run(c, { mode: md, size: $('pbSize').value, save: $('pbSave').value, filters: fl }, m);
     };
     refresh();
   }
