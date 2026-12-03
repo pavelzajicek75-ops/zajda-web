@@ -714,23 +714,42 @@
         <details class="editor-panel" open>
           <summary>✨ Automaticky</summary>
           <div class="editor-panel-body">
-            <p style="font-size:11px;color:var(--text-faint);margin:0 0 0.2rem">Skutečná analýza fotky (histogram, ostrost, horizont) — ne pevný filtr.</p>
+            <p style="font-size:11px;color:var(--text-faint);margin:0 0 0.2rem">Skutečná analýza fotky (histogram, ostrost, horizont) — ne pevný filtr. Rozděleno podle celků; každý jde vrátit „↶ Zpět“.</p>
+            <style>.auto-h{font-size:11px;font-weight:700;color:var(--text-muted);margin:.55rem 0 .25rem}.auto-h small{font-weight:400;color:var(--text-faint)}</style>
+            <div class="auto-h">🖼️ Tvar fotky <small>— zvlášť, vždy jen návrh</small></div>
             <div class="auto-grid">
-              <button class="btn btn-sm" onclick="autoStraighten()" title="Najde vodorovnou linii a narovná horizont">📐 Horizont</button>
+              <button class="btn btn-sm" onclick="autoStraighten()" title="Najde vodorovnou linii a navrhne narovnání (při nejisté nebo velké změně se zeptá)">📐 Horizont</button>
+              <button class="btn btn-sm" onclick="undoStraighten()" title="Vrátí automatické narovnání horizontu">↶ Horizont</button>
+              <button class="btn btn-sm" onclick="autoCropSuggest()" title="Navrhne ořezový rámeček kolem nejzajímavější části fotky">✂️ Ořez</button>
+            </div>
+            <div class="auto-h">💡 Světlo</div>
+            <div class="auto-grid">
               <button class="btn btn-sm" onclick="autoExposure()" title="Posune jas ke střední šedé">☀️ Expozice</button>
               <button class="btn btn-sm" onclick="autoContrast()" title="Natáhne histogram (auto levels)">🌗 Kontrast</button>
-              <button class="btn btn-sm" onclick="autoWhiteBalance()" title="Vyvážení bílé: dorovná červený a modrý nádech">⚪ Bílá</button>
-              <button class="btn btn-sm" onclick="autoSharpen()" title="Podle míry rozostření fotky">🔍 Doostření</button>
-              <button class="btn btn-sm" onclick="autoDenoise()" title="Podle odhadu šumu (noční fotky)">🔇 Šum</button>
               <button class="btn btn-sm" onclick="autoShadows()" title="Projasní tmavá místa podle toho, kolik jich ve fotce je">🌑 Stíny</button>
               <button class="btn btn-sm" onclick="autoHighlights()" title="Zklidní přepálená světlá místa (obloha, okna)">🌤️ Světla</button>
-              <button class="btn btn-sm" onclick="autoColor()" title="Oživí vybledlé barvy, odolné vůči přesycení">🎨 Barvy</button>
+              <button class="btn btn-sm btn-blue" style="grid-column:span 2" onclick="autoLight()" title="Expozice + kontrast + stíny + světla jako jeden krok">💡 Celé světlo</button>
+            </div>
+            <div class="auto-h">🎨 Barvy</div>
+            <div class="auto-grid">
+              <button class="btn btn-sm" onclick="autoWhiteBalance()" title="Vyvážení bílé: dorovná červený a modrý nádech">⚪ Bílá</button>
+              <button class="btn btn-sm" onclick="autoColor()" title="Oživí vybledlé barvy, odolné vůči přesycení">🎨 Sytost</button>
+              <button class="btn btn-sm btn-blue" onclick="autoColors()" title="Bílá + sytost jako jeden krok">🎨 Celé</button>
+            </div>
+            <div class="auto-h">🔍 Detail</div>
+            <div class="auto-grid">
+              <button class="btn btn-sm" onclick="autoDenoise()" title="Podle odhadu šumu (noční fotky)">🔇 Šum</button>
+              <button class="btn btn-sm" onclick="autoSharpen()" title="Podle míry rozostření fotky">🔍 Doostření</button>
+              <button class="btn btn-sm btn-blue" onclick="autoDetail()" title="Šum + doostření jako jeden krok">🔍 Celé</button>
+            </div>
+            <div class="auto-h">Ostatní</div>
+            <div class="auto-grid">
               <button class="btn btn-sm" onclick="autoLowLight()" title="Fotka z šera: jas, stíny, barvy a šum najednou">🌙 Šero</button>
               <button class="btn btn-sm" onclick="autoResetAll()" title="Vynuluje všechny úpravy světla a barev">↺ Vynulovat</button>
               <button class="btn btn-sm" onclick="undoFilterChange()" title="Vrátí poslední úpravu">↶ Zpět</button>
             </div>
             <div class="tool-row">
-              <button class="btn btn-sm btn-blue" style="width:100%;justify-content:center" onclick="autoEnhanceAll()">✨ Vylepšit vše najednou</button>
+              <button class="btn btn-sm btn-blue" style="width:100%;justify-content:center" onclick="autoEnhanceAll()" title="Světlo + barvy + detail. Horizont a ořez se nedělají.">✨ Světlo + barvy + detail</button>
             </div>
           </div>
         </details>
@@ -854,9 +873,10 @@
 </div>
 
 <script src="dashboard-core.js?v=20261014"></script>
-<script src="dashboard-editor.js?v=20261050"></script>
+<script src="dashboard-editor.js?v=20261051"></script>
 <script src="mobile-photo-editor.js?v=6"></script>
-<script src="photo-batch.js?v=1"></script>
+<script src="photo-batch.js?v=2"></script>
+<script src="photo-backup-admin.js?v=1"></script>
 <script src="/share-card.js?v=2"></script>
 <script src="gallery-ribbon-ui.js?v=20260910"></script>
 <script src="article-map-picker.js?v=20261012"></script>

@@ -986,6 +986,7 @@ function computeAutoStraightenAngle(img) {
     if (bins[key] > bestWeight) { bestWeight = bins[key]; bestAngle = parseFloat(key); }
   }
   if (bestWeight < 220) return null; // nedostatek důkazů — radši nic nedělat
+  computeAutoStraightenAngle.weight = bestWeight;   // síla důkazů → „jistota“ návrhu
   return -bestAngle;
 }
 
@@ -996,14 +997,70 @@ function autoStraighten() {
     showToast('Nenašel jsem dost výraznou vodorovnou linii k narovnání — zkus ruční posuvník.', 'info');
     return;
   }
-  ED.straighten = Math.max(-45, Math.min(45, Math.round(angle * 10) / 10));
+  const val = Math.max(-45, Math.min(45, Math.round(angle * 10) / 10));
+  const wgt = computeAutoStraightenAngle.weight || 0;
+  const conf = wgt < 600 ? 'nízká' : wgt < 1500 ? 'střední' : 'vysoká';
+  if (Math.abs(val) < 0.3) { showToast('Horizont už je rovný (' + val + '°) — nic se neměnilo.', 'info'); return; }
+  /* Horizont se NIKDY nemění potichu: při nízké jistotě nebo velkém úhlu (záměrně šikmý záběr, svah, schody) se zeptá. */
+  if ((conf === 'nízká' || Math.abs(val) > 8) &&
+      !confirm('Navrhuji narovnat horizont o ' + val + '° (jistota: ' + conf + ').' + (Math.abs(val) > 8 ? '\nJe to velký úhel — záběr může být záměrně šikmý.' : '') + '\nPoužít?')) return;
+  ED._straightenBefore = ED.straighten;
+  ED.straighten = val;
   const slider = $('fslider-straighten');
   if (slider) slider.value = ED.straighten;
   const label = $('fval-straighten');
   if (label) label.textContent = ED.straighten + '°';
   updatePreviewTransform();
   if (ED.crop !== 'free') fitCropToImage();
-  showToast('Horizont narovnán o ' + ED.straighten + '° – přerušovaný rámeček ukazuje výsledný ořez bez prázdných rohů', 'success');
+  showToast('Horizont narovnán o ' + ED.straighten + '° (jistota: ' + conf + ') — „↶ Horizont zpět“ to vrátí. Přerušovaný rámeček ukazuje ořez bez prázdných rohů.', 'success');
+}
+function undoStraighten() {
+  if (!ED.img) return;
+  if (ED._straightenBefore == null) { showToast('Horizont se zatím automaticky neměnil.', 'info'); return; }
+  ED.straighten = ED._straightenBefore; ED._straightenBefore = null;
+  const slider = $('fslider-straighten'); if (slider) slider.value = ED.straighten;
+  const label = $('fval-straighten'); if (label) label.textContent = ED.straighten + '°';
+  updatePreviewTransform();
+  if (ED.crop !== 'free') fitCropToImage();
+  showToast('Horizont vrácen na ' + ED.straighten + '°', 'info');
+}
+
+/* === NÁVRH OŘEZU (zvlášť; jen navrhne rámeček, nic neořízne, dokud ho neuložíš / nedáš „Použít ořez“) ===
+   Najde „nejzajímavější“ místo fotky: hrany/detail + sytost barev (z náhledu 64 px), s drobnou předností středu,
+   vezme nejsilnějších 15 % bodů a ořezový rámeček (4:3 na šířku, 3:4 na výšku, 1:1 u čtverců) vycentruje na jejich těžiště. */
+function autoCropSuggest() {
+  if (!ED.img) return;
+  if (ED.rotate || ED.straighten) { showToast('Návrh ořezu počítám z nenatočené fotky — nejdřív vrať narovnání/otočení (nebo ho zafixuj tlačítkem „Použít ořez“).', 'info'); return; }
+  const nw = ED.img.naturalWidth, nh = ED.img.naturalHeight, S = 64, k = S / Math.max(nw, nh);
+  const w = Math.max(8, Math.round(nw * k)), h = Math.max(8, Math.round(nh * k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.drawImage(ED.img, 0, 0, w, h);
+  const d = ctx.getImageData(0, 0, w, h).data, L = new Float32Array(w * h), sat = new Float32Array(w * h);
+  for (let i = 0, j = 0; i < d.length; i += 4, j++) {
+    L[j] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+    sat[j] = mx ? (mx - mn) / mx : 0;
+  }
+  const sal = new Float32Array(w * h);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x, g = Math.abs(L[i + 1] - L[i - 1]) + Math.abs(L[i + w] - L[i - w]);
+    const dist = Math.hypot((x / w - 0.5) * 2, (y / h - 0.5) * 2) / 1.414;
+    sal[i] = (g + 60 * sat[i]) * (1 - 0.3 * dist);
+  }
+  const sorted = Array.from(sal).sort((a, b) => a - b), thr = sorted[Math.floor(sorted.length * 0.85)];
+  let sx = 0, sy = 0, sw = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = sal[y * w + x]; if (v >= thr && v > 0) { sx += x * v; sy += y * v; sw += v; } }
+  if (!sw) { showToast('Nenašel jsem v fotce nic výrazného — zvol ořez ručně.', 'info'); return; }
+  const cx = sx / sw / w, cy = sy / sw / h;
+  const asp = nw / nh, mode = asp > 1.15 ? '4:3' : asp < 0.87 ? '3:4' : '1:1', ratio = mode === '1:1' ? 1 : mode === '4:3' ? 4 / 3 : 3 / 4;
+  setCrop(mode);
+  const pv = $('editPreview'), pW = pv.clientWidth, pH = pv.clientHeight, sc = ED.scale;
+  const dw = nw * sc, dh = nh * sc, left = pW / 2 + ED.panX - dw / 2, top = pH / 2 + ED.panY - dh / 2;
+  const rw = Math.min(dw, dh * ratio) * 0.88, rh = rw / ratio;
+  const rx = _clamp(left + cx * dw - rw / 2, Math.max(0, left), Math.min(pW, left + dw) - rw), ry = _clamp(top + cy * dh - rh / 2, Math.max(0, top), Math.min(pH, top + dh) - rh);
+  ED.cropRect = { x: rx, y: ry, w: rw, h: rh };
+  renderCropRect();
+  showToast('Navrhuji ořez ' + mode + ' na nejzajímavější část. Rámeček můžeš posunout; ořízne se při uložení (nebo „✂️ Použít ořez“). „Volný“ ho zruší.', 'success');
 }
 
 /* === AUTO VŠECHNO NAJEDNOU ===
@@ -1011,24 +1068,21 @@ function autoStraighten() {
    pořadí (nejdřív narovnání a expozice, pak kontrast a bílá, nakonec
    doostření podle výsledné ostrosti). Pohodlné pro rychlé "hodit fotku
    do prezentovatelného stavu" bez ručního doťukávání posuvníků. */
-function autoEnhanceAll() {
+function _autoGroup(label, fns) {
   if (!ED.img) return;
-  snapshotFilters();
+  snapshotFilters();                         // celý celek = JEDEN krok „Zpět“
   ED._suppressSnapshot = true;
-  const realToast = window.showToast; window.showToast = () => {};   // jedna souhrnná hláška místo osmi
-  try {
-  autoStraighten();
-  autoExposure();
-  autoContrast();
-  autoWhiteBalance();
-  autoShadows();
-  autoHighlights();
-  autoColor();
-  autoDenoise();
-  autoSharpen();
-  } finally { window.showToast = realToast; }
-  ED._suppressSnapshot = false;
-  showToast('Automatické vylepšení hotovo — zkontroluj výsledek a doladˇ dle chuti', 'success');
+  const realToast = window.showToast; window.showToast = () => {};
+  try { fns.forEach(fn => { try { fn(); } catch (e) { console.warn(e); } }); } finally { window.showToast = realToast; ED._suppressSnapshot = false; }
+  showToast(label + ' — hotovo. „↶ Zpět“ vrátí celý celek najednou, posuvníky jdou doladit ručně.', 'success');
+}
+/* Automatické úpravy jsou rozdělené podle logických celků. Horizont a ořez jsou ZVLÁŠŤ (autoStraighten / autoCropSuggest) —
+   jsou nejpravděpodobnější, že se spletou, a mění tvar fotky, proto se neprovádějí v žádném „vše najednou“. */
+function autoLight()  { _autoGroup('💡 Světlo (expozice, kontrast, stíny, světla)', [autoExposure, autoContrast, autoShadows, autoHighlights]); }
+function autoColors() { _autoGroup('🎨 Barvy (vyvážení bílé, sytost)', [autoWhiteBalance, autoColor]); }
+function autoDetail() { _autoGroup('🔍 Detail (šum, doostření)', [autoDenoise, autoSharpen]); }
+function autoEnhanceAll() {
+  _autoGroup('✨ Světlo + barvy + detail (horizont a ořez zůstávají na tobě)', [autoExposure, autoContrast, autoWhiteBalance, autoShadows, autoHighlights, autoColor, autoDenoise, autoSharpen]);
 }
 
 /* === SÍLA PŘEDVOLBY (jako "Amount" u Lightroom presetů) ===
@@ -1441,7 +1495,7 @@ async function saveEditor(mode) {
   await loadGallery();
   try { if (typeof loadStats === 'function') loadStats(); } catch (e) {}
   try { if (typeof renderGallery === 'function') renderGallery(); } catch (e) {}
-  showToast(mode === 'replace' ? 'Originál přepsán upravenou fotkou' : 'Fotka uložena jako nová', 'success');
+  showToast(mode === 'replace' ? 'Originál přepsán upravenou fotkou — původní je zálohovaný 3 dny (v galerii ↩️)' : 'Fotka uložena jako nová', 'success');
 }
 
 /* === WYSIWYG TOOLBAR === */

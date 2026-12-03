@@ -1,4 +1,5 @@
 import { requireAdmin, json } from '../_auth-utils.js';
+import { backupBeforeReplace } from '../_photo-backup.js';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -28,6 +29,10 @@ export async function onRequestPost(context) {
       key = `gallery-${galleryId}/${id}.${ext}`;
     }
 
+    let backedUp = false;
+    if (mode === 'replace' && oldKey) {
+      try { backedUp = await backupBeforeReplace(env, oldKey); } catch (e) { console.error('Záloha originálu selhala:', e); }
+    }
     const buffer = await file.arrayBuffer();
     await env.PHOTOS_R2.put(key, buffer, { httpMetadata: { contentType: file.type || 'image/jpeg' } });
     // Zrcadlo (záloha v druhém bucketu) se při přepsání aktualizuje taky, ať v něm nezůstává starý, těžký originál.
@@ -45,6 +50,6 @@ export async function onRequestPost(context) {
       }
     }
     const id = key.split('/').pop().split('.')[0];
-    return Response.json({ id, key, url: `/api/photos/file?key=${encodeURIComponent(key)}`, name: file.name, size: file.size, uploaded: new Date().toISOString() });
+    return Response.json({ id, key, url: `/api/photos/file?key=${encodeURIComponent(key)}`, name: file.name, size: file.size, uploaded: new Date().toISOString(), backup: backedUp });
   } catch (err) { return Response.json({ error: err.message }, { status: 500 }); }
 }

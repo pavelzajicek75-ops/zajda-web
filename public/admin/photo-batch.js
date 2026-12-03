@@ -57,7 +57,7 @@
       '<div class="pb-opts">' +
       '<div><label class="pb-l">Co použít</label><select id="pbMode"><option value="same">Stejné úpravy jako na otevřené fotce</option><option value="auto">Auto – pro každou fotku zvlášť vypočítat</option></select></div>' +
       '<div><label class="pb-l">Velikost výsledku</label><select id="pbSize"><option value="2000">2000 px (doporučeno – šetří místo)</option><option value="fullhd">Full HD (1920 × 1080)</option><option value="max">Původní rozlišení</option></select></div>' +
-      '<div><label class="pb-l">Jak uložit</label><select id="pbSave"><option value="replace">♻️ Přepsat originály (uvolní místo, nejde vrátit)</option><option value="new">💾 Uložit jako nové kopie (originály zůstanou)</option></select></div>' +
+      '<div><label class="pb-l">Jak uložit</label><select id="pbSave"><option value="replace">♻️ Přepsat originály (původní se drží 3 dny)</option><option value="new">💾 Uložit jako nové kopie (originály zůstanou)</option></select></div>' +
       '</div>' +
       '<div class="pb-info" id="pbInfo"></div><div class="pb-warn" id="pbWarn"></div>' +
       '<div class="pb-row" style="display:flex;gap:6px;margin:6px 0"><button class="btn btn-sm" id="pbAll">Vybrat vše</button><button class="btn btn-sm" id="pbNone">Zrušit výběr</button></div>' +
@@ -78,7 +78,7 @@
       var c = chosen(), tot = c.reduce(function (s, p) { return s + (p.size || 0); }, 0);
       $('pbInfo').textContent = c.length ? 'Vybráno ' + c.length + ' fotek (' + fmtMB(tot) + ').' : 'Klepni na fotky, na které se úpravy použijí. Otevřená fotka se do dávky nepočítá – ulož ji zvlášť.';
       var w = $('pbWarn');
-      if ($('pbSave').value === 'replace' && c.length) { w.style.display = 'block'; w.textContent = '⚠️ Originály se nahradí upravenou verzí a nepůjdou vrátit.'; } else w.style.display = 'none';
+      if ($('pbSave').value === 'replace' && c.length) { w.style.display = 'block'; w.textContent = 'ℹ️ Originály se nahradí upravenou verzí. Původní zůstanou zálohované 3 dny (v galerii ↩️ Vrátit původní), pak se smažou a místo se uvolní.'; } else w.style.display = 'none';
     }
     $('pbSave').onchange = refresh;
     $('pbAll').onclick = function () { photos.forEach(function (p) { sel.add(p.key); }); [].forEach.call(grid.children, function (t) { t.classList.add('on'); }); refresh(); };
@@ -87,7 +87,7 @@
     $('pbX').onclick = $('pbCancel').onclick = close;
     $('pbGo').onclick = function () {
       var c = chosen(); if (!c.length) { toast('Vyber aspoň jednu fotku.', 'info'); return; }
-      if ($('pbSave').value === 'replace' && !confirm('Přepsat ' + c.length + ' originálů upravenými fotkami? Nejde to vrátit.')) return;
+      if ($('pbSave').value === 'replace' && !confirm('Přepsat ' + c.length + ' originálů upravenými fotkami? Původní zůstanou zálohované 3 dny.')) return;
       run(c, { mode: $('pbMode').value, size: $('pbSize').value, save: $('pbSave').value, filters: snapshot }, m);
     };
     refresh();
