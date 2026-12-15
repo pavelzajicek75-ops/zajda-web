@@ -1476,28 +1476,66 @@
   </script>
 <script src="/diagnosis-counter.js?v=3"></script>
 <script>
-document.addEventListener('click', function (e) {
-  var hl = e.target.closest && e.target.closest('#hdrListen');
-  if (hl) {
-    var hid = hl.getAttribute('data-id'), hf = document.getElementById('hdrListenFrame');
-    if (!hf) {
-      hf = document.createElement('iframe'); hf.id = 'hdrListenFrame';
-      hf.src = 'https://www.youtube-nocookie.com/embed/' + hid + '?autoplay=1&playsinline=1&enablejsapi=1';
-      hf.allow = 'autoplay; encrypted-media'; hf.title = 'Hudba k článku'; hf.referrerPolicy = 'strict-origin-when-cross-origin';
-      if (hl.getAttribute('data-mode') === 'video') {
-        hf.style.cssText = 'display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:10px;margin:12px 0';
-        var hh = document.querySelector('.article-header'); (hh && hh.parentNode) ? hh.parentNode.insertBefore(hf, hh.nextSibling) : document.body.appendChild(hf);
-      } else {
-        hf.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;border:0;left:0;top:0';
-        document.body.appendChild(hf);
-      } hl.setAttribute('data-playing', '1'); hl.textContent = '⏸ Pozastavit';
-    } else {
-      var hon = hl.getAttribute('data-playing') === '1';
-      hf.contentWindow.postMessage(JSON.stringify({ event: 'command', func: hon ? 'pauseVideo' : 'playVideo', args: [] }), '*');
-      hl.setAttribute('data-playing', hon ? '0' : '1'); hl.textContent = hon ? '🔊 Poslechnout' : '⏸ Pozastavit';
+(function () {
+  var state = { id: '', mode: 'audio', title: '', playing: false };
+  function frame() { return document.getElementById('hdrListenFrame'); }
+  function cmd(f) { var fr = frame(); if (fr && fr.contentWindow) fr.contentWindow.postMessage(JSON.stringify({ event: 'command', func: f, args: [] }), '*'); }
+  function bar() {
+    var b = document.getElementById('audioBar');
+    if (!b) {
+      b = document.createElement('div'); b.id = 'audioBar';
+      b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:9000;display:none;align-items:center;gap:10px;padding:8px 14px;border-radius:999px;background:rgba(20,20,35,.94);color:#fff;box-shadow:0 4px 18px rgba(0,0,0,.45);font:500 14px sans-serif;max-width:92vw';
+      b.innerHTML = '<span id="abT" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:50vw">🔊</span><button type="button" id="abP" style="border:0;border-radius:50%;width:34px;height:34px;background:#c9a3ff;color:#111;cursor:pointer;font-size:15px">⏸</button><button type="button" id="abX" title="Zastavit" style="border:0;background:none;color:#fff;cursor:pointer;font-size:16px">✖</button>';
+      document.body.appendChild(b);
+      b.querySelector('#abP').onclick = toggle; b.querySelector('#abX').onclick = stop;
     }
-    return;
+    return b;
   }
+  function paint() {
+    var h = document.getElementById('hdrListen');
+    if (h) h.textContent = state.playing ? '⏸ Pozastavit' : '🔊 Poslechnout';
+    var b = bar(); b.style.display = frame() ? 'flex' : 'none';
+    b.querySelector('#abP').textContent = state.playing ? '⏸' : '▶';
+    b.querySelector('#abT').textContent = '🔊 ' + (state.title || 'Hudba k článku');
+  }
+  function start() {
+    var hid = state.id; if (!/^[\w-]{11}$/.test(hid || '')) return;
+    var hf = document.createElement('iframe'); hf.id = 'hdrListenFrame';
+    hf.src = 'https://www.youtube-nocookie.com/embed/' + hid + '?autoplay=1&playsinline=1&enablejsapi=1';
+    hf.allow = 'autoplay; encrypted-media'; hf.title = 'Hudba k článku'; hf.referrerPolicy = 'strict-origin-when-cross-origin';
+    if (state.mode === 'video') {
+      hf.style.cssText = 'display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:10px;margin:12px 0';
+      var hh = document.querySelector('.article-header'); (hh && hh.parentNode) ? hh.parentNode.insertBefore(hf, hh.nextSibling) : document.body.appendChild(hf);
+    } else {
+      hf.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;border:0;left:0;top:0';
+      document.body.appendChild(hf);
+    }
+    state.playing = true; paint();
+  }
+  function toggle() { if (!frame()) return start(); cmd(state.playing ? 'pauseVideo' : 'playVideo'); state.playing = !state.playing; paint(); }
+  function stop() { var f = frame(); if (f) f.remove(); state.playing = false; paint(); }
+  // zvuk vložený tlačítkem 🎧 do textu se přesune pod nadpis (+ plovoucí ovládání, ať jde zastavit hned)
+  function ensureHeaderBtn() {
+    var meta = document.querySelector('.article-meta'); if (!meta || document.getElementById('hdrListen')) return;
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'reader-toggle'; b.id = 'hdrListen'; b.textContent = '🔊 Poslechnout';
+    meta.insertBefore(b, meta.querySelector('#readerToggle'));
+  }
+  function hoist() {
+    var y = document.querySelector('.article-body .yt-audio[data-yt]'); if (!y) return;
+    if (!document.querySelector('.article-meta')) return;
+    ensureHeaderBtn(); var h = document.getElementById('hdrListen');
+    if (!state.id) { state.id = y.getAttribute('data-yt'); state.mode = 'audio'; }
+    h.setAttribute('data-id', state.id);
+    document.querySelectorAll('.article-body .yt-audio[data-yt]').forEach(function (n) { n.remove(); });
+  }
+  new MutationObserver(hoist).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('click', function (e) {
+    var hl = e.target.closest && e.target.closest('#hdrListen'); if (!hl) return;
+    if (!state.id) { state.id = hl.getAttribute('data-id'); state.mode = hl.getAttribute('data-mode') || 'audio'; state.title = hl.getAttribute('title') || ''; }
+    toggle();
+  });
+})();
+document.addEventListener('click', function (e) {
   var ya = e.target.closest && e.target.closest('.yt-audio[data-yt]');
   if (ya) {
     var yid = ya.getAttribute('data-yt'); if (!/^[\w-]{11}$/.test(yid || '')) return;
