@@ -786,7 +786,7 @@
   </script>
 
   <div class="intro-bottom">
-    <div class="intro-text"><span class="intro-highlight">Jsem Zajda.</span> Trochu cvok a občasný zapisovatel vlastního života. Tohle je místo, kam si odkládám vzpomínky z cest, příběhy z míst, kde byl občas pořádný rachot...<div class="intro-timeline-note" id="introTimelineNote"></div><div class="site-status" id="siteStatus" hidden></div><a class="pinned-card" id="pinnedCard" href="#" hidden></a> <a class="site-status" id="writeMe" href="/napis-mi" hidden>✉️ Napiš mi</a></div>
+    <div class="intro-text"><span class="intro-highlight">Jsem Zajda.</span> Trochu cvok a občasný zapisovatel vlastního života. Tohle je místo, kam si odkládám vzpomínky z cest, příběhy z míst, kde byl občas pořádný rachot...<div class="intro-timeline-note" id="introTimelineNote"></div><div class="site-status" id="siteStatus" hidden></div><a class="pinned-card" id="pinnedCard" href="#" hidden></a> <a class="site-status" id="writeMe" href="/napis-mi" hidden>✉️ Napiš mi</a> <a class="site-status" id="askMe" href="/zeptej-se" hidden>❓ Zeptej se</a> <a class="site-status" id="lettersLink" href="/dopisy" hidden>📮 Dopisy</a></div>
   </div>
 
   <div class="follow-box" id="followBox">
@@ -2241,6 +2241,8 @@
   if (!el) return;
   fetch('/api/site/info').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
     if (j && j.messagesEnabled) { var w = document.getElementById('writeMe'); if (w) { w.hidden = false; w.style.textDecoration = 'none'; } }
+    if (j && j.messagesEnabled) { var q = document.getElementById('askMe'); if (q) { q.hidden = false; q.style.textDecoration = 'none'; } }
+    fetch('/api/letters/list').then(function (r) { return r.ok ? r.json() : []; }).then(function (l) { var e = document.getElementById('lettersLink'); if (e && Array.isArray(l) && l.length) { e.hidden = false; e.style.textDecoration = 'none'; } }).catch(function () {});
     if (j && j.pinnedId) {
       fetch('/api/articles/list').then(function (r) { return r.ok ? r.json() : []; }).then(function (arr) {
         if (!Array.isArray(arr)) return;

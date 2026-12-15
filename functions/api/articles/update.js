@@ -1,5 +1,6 @@
 import { requireAdmin, json } from '../_auth-utils.js';
 import { cleanMapNotes } from '../_map-notes.js';
+import { cleanMusic } from '../_music.js';
 import { newShareToken } from './_publish.js';
 import { normTags } from './_tags.js';
 import { purgeEdge } from '../_edge-cache.js';
@@ -20,6 +21,7 @@ export async function onRequestPut(context) {
   if (updated.placeNote !== undefined) updated.placeNote = String(updated.placeNote || '').trim().slice(0, 200);
   if (Object.prototype.hasOwnProperty.call(body, 'mapNotes')) updated.mapNotes = cleanMapNotes(body.mapNotes);
   if ('takeaway' in safeBody) updated.takeaway = String(safeBody.takeaway || '').slice(0, 220);
+  if ('music' in safeBody) updated.music = cleanMusic(safeBody.music);
   if ('tags' in safeBody) updated.tags = normTags(safeBody.tags);
   if (updated.unlisted === true) {
     // soukromý: zachovej stávající token (odkazy dál fungují), nebo vytvoř nový

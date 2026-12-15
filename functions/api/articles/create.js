@@ -1,5 +1,6 @@
 import { requireAdmin, json } from '../_auth-utils.js';
 import { cleanMapNotes } from '../_map-notes.js';
+import { cleanMusic } from '../_music.js';
 import { normTags } from './_tags.js';
 import { purgeEdge } from '../_edge-cache.js';
 import { newShareToken } from './_publish.js';

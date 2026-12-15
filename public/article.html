@@ -258,6 +258,11 @@
     }
 
     /* === „Co se mnou ta cesta udělala" === */
+    .art-music { margin: 24px 0 8px; padding: 14px 16px; border-radius: 14px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); }
+    .art-music .am-lab { font: 600 12px 'Space Grotesk', sans-serif; letter-spacing: .14em; text-transform: uppercase; opacity: .7; margin-bottom: 8px; }
+    .art-music button.am-play { display: flex; gap: 12px; align-items: center; width: 100%; border: 0; background: none; color: inherit; cursor: pointer; text-align: left; font: 500 16px 'Space Grotesk', sans-serif; }
+    .art-music .am-btn { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--nova, #c9a3ff); color: #111; display: grid; place-items: center; font-size: 18px; }
+    .art-music iframe { width: 100%; height: 152px; border: 0; border-radius: 10px; }
     .reading-takeaway { margin: 36px 0 8px; padding: 22px 24px 20px; border-radius: 16px; position: relative;
       background: linear-gradient(135deg, rgba(47,230,201,0.08), rgba(255,122,69,0.08)); border: 1px solid rgba(47,230,201,0.28); }
     .reading-takeaway .rt-label { font: 600 12px 'Space Grotesk', sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--nova); margin-bottom: 8px; }
@@ -1327,6 +1332,9 @@
       html += '<aside class="reading-takeaway"><div class="rt-label">💭 Co se mnou ta cesta udělala</div><p>' + escapeHtml(String(article.takeaway).trim()) + '</p></aside>';
     }
 
+    if (article.music && /^[\w-]{11}$/.test(article.music.id || '')) {
+      html += '<div class="art-music" id="artMusic" data-id="' + article.music.id + '"><div class="am-lab">🎵 Hudba k článku</div><button type="button" class="am-play" id="artMusicPlay"><span class="am-btn">▶</span><span>' + escapeHtml(article.music.title || 'Přehrát písničku') + '</span></button></div>';
+    }
     var shareUrl = window.location.href;
     var shareText = title + ' — Moje diagnóza, můj vesmír';
     html += '<div class="article-footer">';
@@ -1469,5 +1477,15 @@
   }
   </script>
 <script src="/diagnosis-counter.js?v=3"></script>
+<script>
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('#artMusicPlay'); if (!b) return;
+  var box = document.getElementById('artMusic'); var id = box && box.getAttribute('data-id'); if (!/^[\w-]{11}$/.test(id || '')) return;
+  var f = document.createElement('iframe');
+  f.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0&playsinline=1';
+  f.allow = 'autoplay; encrypted-media; picture-in-picture'; f.title = 'Hudba k článku';
+  box.replaceChild(f, b);
+});
+</script>
 </body>
 </html>
