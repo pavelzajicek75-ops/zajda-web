@@ -1479,6 +1479,23 @@
 <script src="/diagnosis-counter.js?v=3"></script>
 <script>
 document.addEventListener('click', function (e) {
+  var ya = e.target.closest && e.target.closest('.yt-audio[data-yt]');
+  if (ya) {
+    var yid = ya.getAttribute('data-yt'); if (!/^[\w-]{11}$/.test(yid || '')) return;
+    var yf = ya.querySelector('iframe'), yb = ya.querySelector('.yt-audio-btn');
+    if (!yf) {
+      yf = document.createElement('iframe');
+      yf.src = 'https://www.youtube-nocookie.com/embed/' + yid + '?autoplay=1&playsinline=1&enablejsapi=1';
+      yf.allow = 'autoplay; encrypted-media'; yf.title = 'Zvuk z YouTube'; yf.referrerPolicy = 'strict-origin-when-cross-origin';
+      yf.style.cssText = 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;border:0';
+      ya.style.position = 'relative'; ya.appendChild(yf); ya.setAttribute('data-playing', '1'); if (yb) yb.textContent = '⏸';
+    } else {
+      var on = ya.getAttribute('data-playing') === '1';
+      yf.contentWindow.postMessage(JSON.stringify({ event: 'command', func: on ? 'pauseVideo' : 'playVideo', args: [] }), '*');
+      ya.setAttribute('data-playing', on ? '0' : '1'); if (yb) yb.textContent = on ? '▶' : '⏸';
+    }
+    return;
+  }
   var box = document.getElementById('artMusic'); if (!box) return;
   var id = box.getAttribute('data-id'); if (!/^[\w-]{11}$/.test(id || '')) return;
   var audio = box.getAttribute('data-mode') === 'audio';
