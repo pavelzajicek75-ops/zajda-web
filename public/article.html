@@ -1286,6 +1286,7 @@
       (sectionName ? '<span class="meta-badge">' + escapeHtml(sectionName) + '</span>' : '') +
       (dateStr ? '<span class="meta-item">' + escapeHtml(dateStr) + '</span>' : '') +
       '<span class="meta-item">📖 ~' + readingMinutes + ' min čtení</span>' +
+      ((article.music && /^[\w-]{11}$/.test(article.music.id || '')) ? '<button type="button" class="reader-toggle" id="hdrListen" data-id="' + article.music.id + '" title="' + escapeHtml(article.music.title || 'Hudba k článku') + '">🔊 Poslechnout</button>' : '') +
       '<button type="button" class="reader-toggle" id="readerToggle" aria-pressed="false" title="Větší písmo, jen text a fotky">📖 Čtecí režim</button>' +
       '</div></div>';
     if (article.coverUrl) {
@@ -1332,7 +1333,7 @@
       html += '<aside class="reading-takeaway"><div class="rt-label">💭 Co se mnou ta cesta udělala</div><p>' + escapeHtml(String(article.takeaway).trim()) + '</p></aside>';
     }
 
-    if (article.music && /^[\w-]{11}$/.test(article.music.id || '')) {
+    if (article.music && article.music.mode !== 'audio' && /^[\w-]{11}$/.test(article.music.id || '')) {
       html += '<div class="art-music" id="artMusic" data-id="' + article.music.id + '" data-mode="' + (article.music.mode === 'audio' ? 'audio' : 'video') + '"><div class="am-lab">🎵 Hudba k článku</div><button type="button" class="am-play" id="artMusicPlay"><span class="am-btn">▶</span><span>' + escapeHtml(article.music.title || 'Přehrát písničku') + '</span></button></div>';
     }
     var shareUrl = window.location.href;
@@ -1479,6 +1480,22 @@
 <script src="/diagnosis-counter.js?v=3"></script>
 <script>
 document.addEventListener('click', function (e) {
+  var hl = e.target.closest && e.target.closest('#hdrListen');
+  if (hl) {
+    var hid = hl.getAttribute('data-id'), hf = document.getElementById('hdrListenFrame');
+    if (!hf) {
+      hf = document.createElement('iframe'); hf.id = 'hdrListenFrame';
+      hf.src = 'https://www.youtube-nocookie.com/embed/' + hid + '?autoplay=1&playsinline=1&enablejsapi=1';
+      hf.allow = 'autoplay; encrypted-media'; hf.title = 'Hudba k článku'; hf.referrerPolicy = 'strict-origin-when-cross-origin';
+      hf.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;border:0;left:0;top:0';
+      document.body.appendChild(hf); hl.setAttribute('data-playing', '1'); hl.textContent = '⏸ Pozastavit';
+    } else {
+      var hon = hl.getAttribute('data-playing') === '1';
+      hf.contentWindow.postMessage(JSON.stringify({ event: 'command', func: hon ? 'pauseVideo' : 'playVideo', args: [] }), '*');
+      hl.setAttribute('data-playing', hon ? '0' : '1'); hl.textContent = hon ? '🔊 Poslechnout' : '⏸ Pozastavit';
+    }
+    return;
+  }
   var ya = e.target.closest && e.target.closest('.yt-audio[data-yt]');
   if (ya) {
     var yid = ya.getAttribute('data-yt'); if (!/^[\w-]{11}$/.test(yid || '')) return;
