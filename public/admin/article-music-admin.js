@@ -15,14 +15,18 @@
   }
   function esc(t) { return String(t || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function paint() {
-    $('amSel').innerHTML = cur ? '<span style="display:inline-flex;gap:8px;align-items:center;padding:4px 10px;border-radius:999px;background:var(--surface-2)">🎶 ' + esc(cur.title || cur.id) + ' <button type="button" id="amDel" title="Odebrat" style="border:0;background:none;cursor:pointer;color:inherit">✖</button></span>' : '';
-    var d = $('amDel'); if (d) d.onclick = function () { cur = null; paint(); };
+    $('amSel').innerHTML = cur ? '<div style="padding:8px 10px;border-radius:10px;background:var(--surface-2)">🎶 <b>' + esc(cur.title || cur.id) + '</b>' +
+      '<div style="margin:6px 0;display:flex;gap:14px;flex-wrap:wrap"><label><input type="radio" name="amMode" value="video"' + (cur.mode !== 'audio' ? ' checked' : '') + '> 🎬 s videem</label>' +
+      '<label><input type="radio" name="amMode" value="audio"' + (cur.mode === 'audio' ? ' checked' : '') + '> 🔊 jen zvuk</label></div>' +
+      '<button type="button" class="btn btn-secondary" id="amDel">🗑 Odebrat hudbu z článku</button></div>' : '';
+    var d = $('amDel'); if (d) d.onclick = function () { cur = null; paint(); $('amRes').textContent = 'Hudba odebrána — ulož článek.'; };
+    Array.prototype.forEach.call(document.querySelectorAll('input[name=amMode]'), function (r) { r.onchange = function () { cur.mode = r.value; }; });
   }
-  function pick(id, title) { cur = { id: id, title: title || '' }; $('amRes').innerHTML = ''; $('amQ').value = ''; paint(); }
+  function pick(id, title) { cur = { id: id, title: title || '', mode: 'video' }; $('amRes').innerHTML = ''; $('amQ').value = ''; paint(); }
   async function go() {
     var q = $('amQ').value.trim(); if (!q) return;
     var id = ytId(q);
-    if (id) { pick(id, 'Píseň z YouTube'); return; }
+    if (id) { pick(id, 'Píseň z YouTube'); $('amRes').textContent = '✔ Hudba vybrána — nezapomeň článek uložit.'; return; }
     $('amRes').textContent = 'Hledám…';
     try {
       var r = await fetch('/api/music/search?q=' + encodeURIComponent(q));
@@ -44,5 +48,5 @@
   }
   $('amGo').onclick = go;
   $('amQ').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go(); } });
-  window.ArtMusic = { get: function () { return cur; }, set: function (m) { cur = (m && m.id) ? { id: m.id, title: m.title || '' } : null; paint(); $('amRes').innerHTML = ''; } };
+  window.ArtMusic = { get: function () { return cur; }, set: function (m) { cur = (m && m.id) ? { id: m.id, title: m.title || '', mode: m.mode === 'audio' ? 'audio' : 'video' } : null; paint(); $('amRes').innerHTML = ''; } };
 })();

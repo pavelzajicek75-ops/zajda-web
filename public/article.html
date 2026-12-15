@@ -1333,7 +1333,7 @@
     }
 
     if (article.music && /^[\w-]{11}$/.test(article.music.id || '')) {
-      html += '<div class="art-music" id="artMusic" data-id="' + article.music.id + '"><div class="am-lab">🎵 Hudba k článku</div><button type="button" class="am-play" id="artMusicPlay"><span class="am-btn">▶</span><span>' + escapeHtml(article.music.title || 'Přehrát písničku') + '</span></button></div>';
+      html += '<div class="art-music" id="artMusic" data-id="' + article.music.id + '" data-mode="' + (article.music.mode === 'audio' ? 'audio' : 'video') + '"><div class="am-lab">🎵 Hudba k článku</div><button type="button" class="am-play" id="artMusicPlay"><span class="am-btn">▶</span><span>' + escapeHtml(article.music.title || 'Přehrát písničku') + '</span></button></div>';
     }
     var shareUrl = window.location.href;
     var shareText = title + ' — Moje diagnóza, můj vesmír';
@@ -1479,12 +1479,28 @@
 <script src="/diagnosis-counter.js?v=3"></script>
 <script>
 document.addEventListener('click', function (e) {
-  var b = e.target.closest && e.target.closest('#artMusicPlay'); if (!b) return;
-  var box = document.getElementById('artMusic'); var id = box && box.getAttribute('data-id'); if (!/^[\w-]{11}$/.test(id || '')) return;
-  var f = document.createElement('iframe');
-  f.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0&playsinline=1';
-  f.allow = 'autoplay; encrypted-media; picture-in-picture'; f.title = 'Hudba k článku';
-  box.replaceChild(f, b);
+  var box = document.getElementById('artMusic'); if (!box) return;
+  var id = box.getAttribute('data-id'); if (!/^[\w-]{11}$/.test(id || '')) return;
+  var audio = box.getAttribute('data-mode') === 'audio';
+  function cmd(f) { var fr = box.querySelector('iframe'); if (fr && fr.contentWindow) fr.contentWindow.postMessage(JSON.stringify({ event: 'command', func: f, args: [] }), '*'); }
+  var b = e.target.closest && e.target.closest('#artMusicPlay');
+  if (b && b.getAttribute('data-started') === '1') { var on = b.getAttribute('data-playing') === '1'; cmd(on ? 'pauseVideo' : 'playVideo'); b.setAttribute('data-playing', on ? '0' : '1'); b.querySelector('.am-btn').textContent = on ? '▶' : '⏸'; return; }
+  if (b) {
+    var f = document.createElement('iframe');
+    f.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0&playsinline=1&enablejsapi=1';
+    f.allow = 'autoplay; encrypted-media; picture-in-picture'; f.title = 'Hudba k článku'; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.setAttribute('allowfullscreen', '');
+    if (audio) {
+      // jen zvuk: obraz je schovaný, ovládání je vlastní tlačítko ⏸/▶
+      f.style.cssText = 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;border:0';
+      box.appendChild(f); b.querySelector('.am-btn').textContent = '⏸'; b.setAttribute('data-playing', '1'); b.setAttribute('data-started', '1');
+    } else {
+      box.replaceChild(f, b);
+    }
+    var a = document.createElement('a'); a.href = 'https://www.youtube.com/watch?v=' + id; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Nehraje to? Otevřít na YouTube ↗'; a.style.cssText = 'display:block;margin-top:8px;font-size:13px;opacity:.75'; box.appendChild(a);
+    return;
+  }
+  var pb = e.target.closest && e.target.closest('#artMusicToggle');
+  if (pb) { var on = pb.getAttribute('data-playing') === '1'; cmd(on ? 'pauseVideo' : 'playVideo'); pb.setAttribute('data-playing', on ? '0' : '1'); pb.querySelector('.am-btn').textContent = on ? '▶' : '⏸'; }
 });
 </script>
 </body>
