@@ -371,6 +371,12 @@
       .site-footer .ft-rss { display: none; }
       .section-panel.sp-empty { display: none; }
     }
+    .song-day { max-width: 560px; margin: 14px auto 0; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; justify-content: center; }
+    .song-day[hidden] { display: none; }
+    .song-day-btn { display: inline-flex; align-items: center; gap: 12px; text-align: left; cursor: pointer; border: 1px solid rgba(201,163,255,.4); background: rgba(201,163,255,.08); color: var(--parchment); border-radius: 14px; padding: 8px 16px 8px 10px; font: inherit; }
+    .song-day-btn > span:first-child { flex: none; width: 36px; height: 36px; border-radius: 50%; background: #c9a3ff; color: #111; display: grid; place-items: center; }
+    .song-day-btn small { display: block; color: #c9a3ff; font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; }
+    .song-day-from { font-size: 12.5px; color: var(--mist-dim); }
     /* PC: všechny bloky (velká karta, aktuality, citát dne, karty sekcí) mají stejnou šířku i okraje */
     @media (min-width: 901px) {
       .top-grid { padding-left: 0; padding-right: 0; }
@@ -806,7 +812,7 @@
   </script>
 
   <div class="intro-bottom">
-    <div class="intro-text"><span class="intro-highlight">Jsem Zajda.</span> Trochu cvok a občasný zapisovatel vlastního života. Tohle je místo, kam si odkládám vzpomínky z cest, příběhy z míst, kde byl občas pořádný rachot...<div class="intro-timeline-note" id="introTimelineNote"></div><div class="site-status" id="siteStatus" hidden></div><a class="pinned-card" id="pinnedCard" href="#" hidden></a> <div class="quick-icons"><a class="site-status" id="writeMe" href="/napis-mi" hidden>✉️ Napiš mi</a> <a class="site-status" id="askMe" href="/zeptej-se" hidden>❓ Zeptej se</a> <a class="site-status" id="lettersLink" href="/dopisy" hidden>📮 Dopisy</a></div><a class="pinned-card" id="memoryCard" href="#" hidden></a></div>
+    <div class="intro-text"><span class="intro-highlight">Jsem Zajda.</span> Trochu cvok a občasný zapisovatel vlastního života. Tohle je místo, kam si odkládám vzpomínky z cest, příběhy z míst, kde byl občas pořádný rachot...<div class="intro-timeline-note" id="introTimelineNote"></div><div class="site-status" id="siteStatus" hidden></div><a class="pinned-card" id="pinnedCard" href="#" hidden></a> <div class="quick-icons"><a class="site-status" id="writeMe" href="/napis-mi" hidden>✉️ Napiš mi</a> <a class="site-status" id="askMe" href="/zeptej-se" hidden>❓ Zeptej se</a> <a class="site-status" id="lettersLink" href="/dopisy" hidden>📮 Dopisy</a></div><a class="pinned-card" id="memoryCard" href="#" hidden></a><div class="song-day" id="songDay" hidden></div></div>
   </div>
 
   <div class="follow-box" id="followBox">
@@ -2327,5 +2333,6 @@
 })();
 </script>
 <script src="/dnes-pred-rokem.js?v=1" defer></script>
+<script src="/pisnicka-dne.js?v=1" defer></script>
 </body>
 </html>

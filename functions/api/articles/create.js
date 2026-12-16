@@ -1,6 +1,6 @@
 import { requireAdmin, json } from '../_auth-utils.js';
 import { cleanMapNotes } from '../_map-notes.js';
-import { cleanMusic } from '../_music.js';
+import { cleanMusic, cleanSeries } from '../_music.js';
 import { normTags } from './_tags.js';
 import { purgeEdge } from '../_edge-cache.js';
 import { newShareToken } from './_publish.js';
@@ -56,6 +56,8 @@ export async function onRequestPost(context) {
     tags: normTags(body.tags),
     excerpt: body.excerpt || '',
     takeaway: String(body.takeaway || '').slice(0, 220),
+    music: cleanMusic(body.music),
+    series: cleanSeries(body.series),
     coverUrl: body.coverUrl || '',
     slug: body.slug || '',
     // koncept = published:false; s publishAt se po daném čase zveřejní sám

@@ -1591,6 +1591,7 @@ function saveArticleDraft() {
     excerpt: $('artExcerpt')?.value || '',
     takeaway: $('artTakeaway')?.value || '',
     music: window.ArtMusic ? ArtMusic.get() : null,
+    series: window.ArtMusic ? ArtMusic.getSeries() : null,
     coverUrl: $('artCoverUrl')?.value || '',
     date: $('artDate')?.value || '',
     place: $('artPlace')?.value || '',
@@ -1632,6 +1633,7 @@ async function syncDraftToServer() {
     excerpt: $('artExcerpt')?.value || '',
     takeaway: $('artTakeaway')?.value || '',
     music: window.ArtMusic ? ArtMusic.get() : null,
+    series: window.ArtMusic ? ArtMusic.getSeries() : null,
     coverUrl: $('artCoverUrl')?.value || '',
     date: $('artDate')?.value || '',
     place: $('artPlace')?.value || '',
@@ -1720,6 +1722,7 @@ async function offerDraftRestore(key) {
     if ($('artExcerpt')) $('artExcerpt').value = draft.excerpt || '';
     if ($('artTakeaway')) $('artTakeaway').value = draft.takeaway || '';
     if (window.ArtMusic) ArtMusic.set(draft.music);
+    if (window.ArtMusic) ArtMusic.setSeries(draft.series);
     if ($('artCoverUrl')) $('artCoverUrl').value = draft.coverUrl || '';
     if ($('artCoverPreview')) $('artCoverPreview').style.backgroundImage = draft.coverUrl ? `url('${draft.coverUrl}')` : '';
     if ($('artDate')) $('artDate').value = draft.date || '';
@@ -2860,6 +2863,7 @@ async function editArticle(id) {
     if ($('artExcerpt')) $('artExcerpt').value = a.excerpt || '';
     if ($('artTakeaway')) $('artTakeaway').value = a.takeaway || '';
     if (window.ArtMusic) ArtMusic.set(a.music);
+    if (window.ArtMusic) ArtMusic.setSeries(a.series);
     if ($('artCoverUrl')) $('artCoverUrl').value = a.coverUrl || '';
     if ($('artCoverPreview')) $('artCoverPreview').style.backgroundImage = a.coverUrl ? `url('${a.coverUrl}')` : '';
     if ($('artSection')) {
@@ -2969,6 +2973,7 @@ async function createArticle() {
     excerpt: $('artExcerpt')?.value.trim() || '',
     takeaway: $('artTakeaway')?.value.trim() || '',
     music: window.ArtMusic ? ArtMusic.get() : null,
+    series: window.ArtMusic ? ArtMusic.getSeries() : null,
     coverUrl: $('artCoverUrl')?.value || '',
     slug: generateSlug(title),
     sectionId: $('artSection')?.value || null,
@@ -3024,6 +3029,7 @@ async function updateArticle() {
     excerpt: $('artExcerpt')?.value.trim() || '',
     takeaway: $('artTakeaway')?.value.trim() || '',
     music: window.ArtMusic ? ArtMusic.get() : null,
+    series: window.ArtMusic ? ArtMusic.getSeries() : null,
     coverUrl: $('artCoverUrl')?.value || '',
     slug: generateSlug(title),
     sectionId: $('artSection')?.value || null,
@@ -3132,6 +3138,7 @@ function resetArticleForm() {
   if ($('artExcerpt')) $('artExcerpt').value = '';
   if ($('artTakeaway')) $('artTakeaway').value = '';
   if (window.ArtMusic) ArtMusic.set(null);
+  if (window.ArtMusic) ArtMusic.setSeries(null);
   clearArticleCover();
   if ($('artSection')) $('artSection').value = '';
   if ($('artSubsection')) $('artSubsection').innerHTML = '<option value="">— Podsekce —</option>';
@@ -3203,6 +3210,7 @@ async function duplicateArticle(id) {
       excerpt: a.excerpt || '',
       takeaway: a.takeaway || '',
       music: a.music || null,
+      series: a.series || null,
       coverUrl: a.coverUrl || '',
       slug: generateSlug((a.title || '') + '-kopie-' + Date.now()),
       sectionId: a.sectionId || a.section || null,

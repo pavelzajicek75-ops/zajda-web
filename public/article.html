@@ -1511,6 +1511,7 @@
       document.body.appendChild(hf);
     }
     state.playing = true; paint();
+    try { navigator.sendBeacon('/api/music/play', new Blob([JSON.stringify({ id: hid, title: state.title })], { type: 'application/json' })); } catch (e) {}
   }
   function toggle() { if (!frame()) return start(); cmd(state.playing ? 'pauseVideo' : 'playVideo'); state.playing = !state.playing; paint(); }
   function stop() { var f = frame(); if (f) f.remove(); state.playing = false; paint(); }
@@ -1576,6 +1577,33 @@ document.addEventListener('click', function (e) {
   var pb = e.target.closest && e.target.closest('#artMusicToggle');
   if (pb) { var on = pb.getAttribute('data-playing') === '1'; cmd(on ? 'pauseVideo' : 'playVideo'); pb.setAttribute('data-playing', on ? '0' : '1'); pb.querySelector('.am-btn').textContent = on ? '▶' : '⏸'; }
 });
+</script>
+<script>
+/* 📚 Série článků: „Díl 2/5“ + odkazy na předchozí a další díl pod textem. */
+(function () {
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  async function run() {
+    var id = new URLSearchParams(location.search).get('id'); if (!id) return;
+    var r = await fetch('/api/articles/list'); if (!r.ok) return;
+    var arr = await r.json(); if (!Array.isArray(arr)) return;
+    var me = arr.filter(function (a) { return a && String(a.id) === String(id); })[0];
+    if (!me || !me.series || !me.series.name) return;
+    var mates = arr.filter(function (a) { return a && a.published !== false && !a.unlisted && a.series && a.series.name === me.series.name; })
+      .sort(function (a, b) { return (a.series.part - b.series.part) || ((a.created || 0) - (b.created || 0)); });
+    var i = mates.findIndex(function (a) { return String(a.id) === String(id); }); if (i < 0 || mates.length < 2) return;
+    var box = document.createElement('nav'); box.className = 'art-series'; box.setAttribute('aria-label', 'Série');
+    box.style.cssText = 'margin:28px 0;padding:14px 16px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04)';
+    var h = '<div style="font:600 12px sans-serif;letter-spacing:.14em;text-transform:uppercase;opacity:.7;margin-bottom:8px">📚 ' + esc(me.series.name) + ' · díl ' + (i + 1) + ' z ' + mates.length + '</div><div style="display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap">';
+    h += i > 0 ? '<a href="/article?id=' + encodeURIComponent(mates[i - 1].id) + '" style="color:inherit">← ' + esc(mates[i - 1].title || 'Předchozí díl') + '</a>' : '<span></span>';
+    h += i < mates.length - 1 ? '<a href="/article?id=' + encodeURIComponent(mates[i + 1].id) + '" style="color:inherit;text-align:right">' + esc(mates[i + 1].title || 'Další díl') + ' →</a>' : '<span></span>';
+    box.innerHTML = h + '</div>';
+    var body = document.getElementById('articleBody'); if (!body) return;
+    body.insertAdjacentElement('afterend', box);
+    var meta = document.querySelector('.article-meta');
+    if (meta) { var tag = document.createElement('span'); tag.textContent = '📚 Díl ' + (i + 1) + '/' + mates.length; tag.style.cssText = 'margin-left:8px;opacity:.85'; meta.insertBefore(tag, meta.firstChild); }
+  }
+  var tries = 0; (function wait() { if (document.getElementById('articleBody') && document.getElementById('articleBody').innerHTML.trim()) run().catch(function () {}); else if (tries++ < 40) setTimeout(wait, 250); })();
+})();
 </script>
 </body>
 </html>

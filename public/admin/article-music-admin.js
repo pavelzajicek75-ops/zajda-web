@@ -7,7 +7,9 @@
     '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
     '<input id="amQ" class="form-input" style="flex:1;min-width:180px" placeholder="🎵 Hudba k článku — napiš interpreta/písničku (např. u2) nebo vlož odkaz z YouTube">' +
     '<button type="button" class="btn btn-secondary" id="amGo">Najít</button></div>' +
-    '<div id="amSel" style="margin-top:6px"></div><div id="amRes" style="margin-top:6px"></div>';
+    '<div id="amSel" style="margin-top:6px"></div><div id="amRes" style="margin-top:6px"></div>' +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px"><input id="asName" class="form-input" style="flex:1;min-width:160px" maxlength="80" placeholder="📚 Série (název, např. Roadtrip po Balkáně) — nech prázdné, pokud článek není součástí série">' +
+    '<input id="asPart" type="number" min="1" max="999" class="form-input" style="width:90px" placeholder="Díl č."></div>';
   var $ = function (i) { return document.getElementById(i); };
   function ytId(s) {
     var m = String(s || '').match(/(?:youtu\.be\/|[?&]v=|\/embed\/|\/shorts\/)([\w-]{11})/);
@@ -48,5 +50,5 @@
   }
   $('amGo').onclick = go;
   $('amQ').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go(); } });
-  window.ArtMusic = { get: function () { return cur; }, set: function (m) { cur = (m && m.id) ? { id: m.id, title: m.title || '', mode: m.mode === 'audio' ? 'audio' : 'video' } : null; paint(); $('amRes').innerHTML = ''; } };
+  window.ArtMusic = { getSeries: function () { var n = $('asName').value.trim(); return n ? { name: n, part: parseInt($('asPart').value, 10) || 1 } : null; }, setSeries: function (x) { $('asName').value = x && x.name ? x.name : ''; $('asPart').value = x && x.name ? (x.part || 1) : ''; }, get: function () { return cur; }, set: function (m) { cur = (m && m.id) ? { id: m.id, title: m.title || '', mode: m.mode === 'audio' ? 'audio' : 'video' } : null; paint(); $('amRes').innerHTML = ''; } };
 })();

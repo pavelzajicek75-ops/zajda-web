@@ -129,6 +129,7 @@
       frame.onload = function () { post({ event: 'listening', id: 1, channel: 'widget' }); };
       frame.src = 'https://www.youtube-nocookie.com/embed/' + shown[idx].id + '?autoplay=1&playsinline=1&enablejsapi=1&rel=0';
       document.body.appendChild(frame); playing = true; paint();
+      try { navigator.sendBeacon('/api/music/play', new Blob([JSON.stringify({ id: shown[idx].id, title: shown[idx].t })], { type: 'application/json' })); } catch (e) {}
     }
     function toggle() { if (!frame) return go(Math.max(idx, 0)); post({ event: 'command', func: playing ? 'pauseVideo' : 'playVideo', args: [] }); playing = !playing; paint(); }
     function stop() { if (frame) frame.remove(); frame = null; playing = false; paint(); }

@@ -100,5 +100,61 @@
     };
     loadLetters(); loadAsks();
   }
+
+  /* ---------- 📝 Co je rozepsané ---------- */
+  window.showDrafts = async function () {
+    var m = modal('📝 Co je rozepsané', '<div id="drBody">Načítám…</div>');
+    try {
+      var arr = await api('/api/articles/list'); arr = Array.isArray(arr) ? arr : [];
+      var now = Date.now(), DAY = 86400000;
+      var drafts = arr.filter(function (a) { return a.published === false && !a.publishAt; }).sort(function (a, b) { return (b.created || 0) - (a.created || 0); });
+      var sched = arr.filter(function (a) { return a.published === false && a.publishAt; }).sort(function (a, b) { return String(a.publishAt).localeCompare(String(b.publishAt)); });
+      var last = arr.filter(function (a) { return a.published !== false; }).map(function (a) { return a.created || 0; }).sort(function (a, b) { return b - a; })[0] || 0;
+      function row(a, extra) {
+        return '<div style="display:flex;gap:8px;align-items:center;border-top:1px solid var(--border-soft,#263252);padding:6px 0;font-size:13.5px"><span style="flex:1"><b>' + esc(a.title || 'Bez názvu') + '</b><br><span style="color:var(--text-muted)">' + extra + '</span></span><button class="btn btn-sm" data-edit="' + esc(a.id) + '">✏️ Upravit</button></div>';
+      }
+      var h = '';
+      if (last) { var d = Math.floor((now - last) / DAY); h += '<p style="font-size:13px;margin:0 0 10px">' + (d >= 14 ? '⏰ Poslední článek vyšel před <b>' + d + ' dny</b>.' : '✅ Poslední článek vyšel před ' + d + ' dny.') + '</p>'; }
+      h += '<h4 style="margin:6px 0">📝 Koncepty (' + drafts.length + ')</h4>' + (drafts.map(function (a) { var dd = a.created ? Math.floor((now - a.created) / DAY) : 0; return row(a, 'rozepsáno před ' + dd + ' dny' + (dd >= 30 ? ' ⚠️ leží dlouho' : '')); }).join('') || '<p style="font-size:13px;color:var(--text-muted)">Žádné koncepty.</p>');
+      h += '<h4 style="margin:14px 0 6px">🗓️ Naplánované (' + sched.length + ')</h4>' + (sched.map(function (a) { return row(a, 'vyjde ' + esc(String(a.publishAt).replace('T', ' ').slice(0, 16))); }).join('') || '<p style="font-size:13px;color:var(--text-muted)">Nic naplánováno.</p>');
+      $('drBody').innerHTML = h;
+      $('drBody').querySelectorAll('[data-edit]').forEach(function (b) { b.onclick = function () { m.remove(); if (typeof editArticle === 'function') editArticle(b.getAttribute('data-edit')); }; });
+    } catch (e) { $('drBody').textContent = 'Nepodařilo se načíst: ' + e.message; }
+  };
+
+  /* ---------- 🎵 Statistiky písniček ---------- */
+  window.showMusicStats = async function () {
+    var m = modal('🎵 Statistiky písniček', '<div id="msBody">Načítám…</div>');
+    try {
+      var j = await api('/api/music/stats'), it = j.items || [];
+      $('msBody').innerHTML = it.length ? '<p style="font-size:12.5px;color:var(--text-muted);margin:0 0 8px">Kolikrát si čtenáři písničku pustili (jeden člověk max. jednou za 10 minut).</p>' + it.map(function (x, n) {
+        return '<div style="display:flex;gap:10px;border-top:1px solid var(--border-soft,#263252);padding:6px 0;font-size:13.5px"><span style="width:22px;color:var(--text-muted)">' + (n + 1) + '.</span><span style="flex:1"><a href="https://www.youtube.com/watch?v=' + esc(x.id) + '" target="_blank" rel="noopener">' + esc(x.t || x.id) + '</a><br><span style="color:var(--text-muted)">naposledy ' + fmt(x.last) + '</span></span><b>' + x.n + '×</b></div>';
+      }).join('') : '<p style="font-size:13.5px">Zatím si nikdo žádnou písničku nepustil.</p>';
+    } catch (e) { $('msBody').textContent = 'Nepodařilo se načíst: ' + e.message; }
+  };
+
+  /* tlačítka do lišty Články + připomínka stažení zálohy */
+  function toolbar() {
+    var q = document.querySelector('[data-key="quickEntry"]'); if (!q || $('btnDrafts')) return;
+    var b1 = document.createElement('button'); b1.className = 'btn btn-sm'; b1.id = 'btnDrafts'; b1.type = 'button'; b1.textContent = '📝 Rozepsané'; b1.onclick = window.showDrafts;
+    var b2 = document.createElement('button'); b2.className = 'btn btn-sm'; b2.id = 'btnMusicStats'; b2.type = 'button'; b2.textContent = '🎵 Statistiky písniček'; b2.onclick = window.showMusicStats;
+    q.insertAdjacentElement('afterend', b2); q.insertAdjacentElement('afterend', b1);
+  }
+  function backupBanner() {
+    if ($('backupBanner')) return;
+    var last = 0, hide = 0; try { last = Number(localStorage.getItem('lastBackupDownload')) || 0; hide = Number(localStorage.getItem('backupBannerHide')) || 0; } catch (e) {}
+    if (Date.now() - hide < 7 * 86400000) return;
+    var days = last ? Math.floor((Date.now() - last) / 86400000) : null;
+    if (days !== null && days < 30) return;
+    var b = document.createElement('div'); b.id = 'backupBanner';
+    b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:9000;max-width:94vw;padding:10px 14px;border-radius:12px;background:#3b2a12;color:#ffe9c4;border:1px solid #8a5a16;font-size:13.5px;box-shadow:0 4px 18px rgba(0,0,0,.5)';
+    b.innerHTML = '💾 ' + (days === null ? 'Zálohu webu sis ještě nestáhl do počítače.' : 'Poslední stažená záloha je stará <b>' + days + ' dní</b>.') + ' <button class="btn btn-sm" id="bbGo">Stáhnout</button> <button class="btn btn-sm" id="bbX">Později</button>';
+    document.body.appendChild(b);
+    $('bbX').onclick = function () { try { localStorage.setItem('backupBannerHide', String(Date.now())); } catch (e) {} b.remove(); };
+    $('bbGo').onclick = function () { b.remove(); if (typeof showTab === 'function') showTab('admin'); var f = document.querySelector('#autoBackupList, #fullBackupBtn, [id*="ackup"]'); if (f && f.scrollIntoView) f.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+  }
+  var tries = 0;
+  (function wait() { toolbar(); if (!$('btnDrafts') && tries++ < 40) setTimeout(wait, 500); })();
+  setTimeout(backupBanner, 4000);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
 })();

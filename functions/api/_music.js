@@ -5,3 +5,11 @@ export function cleanMusic(m) {
   if (!/^[\w-]{11}$/.test(id)) return null;
   return { id, mode: m.mode === 'audio' ? 'audio' : 'video', title: String(m.title || '').replace(/[<>]/g, '').trim().slice(0, 120) };
 }
+
+// Série článků: { name, part } nebo null.
+export function cleanSeries(x) {
+  if (!x || typeof x !== 'object') return null;
+  const name = String(x.name || '').replace(/[<>]/g, '').trim().slice(0, 80);
+  const part = Math.max(1, Math.min(999, parseInt(x.part, 10) || 1));
+  return name ? { name, part } : null;
+}

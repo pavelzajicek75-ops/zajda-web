@@ -36,7 +36,7 @@ window.VyPlaylist = (function () {
     frame.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;border:0;left:0;top:0';
     frame.onload = function () { post({ event: 'listening', id: 1, channel: 'widget' }); };
     frame.src = 'https://www.youtube-nocookie.com/embed/' + list[idx].id + '?autoplay=1&playsinline=1&enablejsapi=1&rel=0';
-    document.body.appendChild(frame); playing = true; paint();
+    document.body.appendChild(frame); playing = true; paint(); try { navigator.sendBeacon('/api/music/play', new Blob([JSON.stringify({ id: list[idx].id, title: list[idx].t })], { type: 'application/json' })); } catch (e) {}
   }
   function toggle() { if (!frame) return go(idx); post({ event: 'command', func: playing ? 'pauseVideo' : 'playVideo', args: [] }); playing = !playing; paint(); }
   function stop() { if (frame) frame.remove(); frame = null; playing = false; paint(); }
@@ -51,7 +51,7 @@ window.VyPlaylist = (function () {
     init: function (music, box) {
       list = (music || []).map(function (m) { return m && m.t ? { t: m.t, id: ytId(m.u) } : null; }).filter(function (x) { return x && x.id; });
       if (!list.length) return;
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'vy-play'; b.textContent = '▶ Přehrát celý výlet (' + list.length + ')';
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'vy-plist'; b.textContent = '▶ Přehrát celý výlet (' + list.length + ')';
       b.onclick = function () { go(0); }; box.appendChild(b);
     }
   };
@@ -113,7 +113,7 @@ window.VyPlaylist = (function () {
     .vy-mapnote { text-align: center; color: var(--mist); font-size: 12.5px; margin-top: 8px; }
     .vy-hero { max-width: 760px; margin: 0 auto 14px; }
     .vy-cover { display: block; width: 100%; max-height: 240px; object-fit: cover; border-radius: 16px; border: 1px solid var(--panel-border); margin: 0 auto 16px; box-shadow: 0 14px 36px rgba(0,0,0,.4); }
-    .vy-play { display: block; margin: 10px auto 0; border: 0; border-radius: 999px; padding: 9px 18px; background: #c9a3ff; color: #111; font: 700 14px 'Space Grotesk', sans-serif; cursor: pointer; }
+    .vy-plist { display: block; margin: 10px auto 0; border: 0; border-radius: 999px; padding: 9px 18px; background: #c9a3ff; color: #111; font: 700 14px 'Space Grotesk', sans-serif; cursor: pointer; }
     #vyBar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 14px; z-index: 9000; display: none; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 999px; background: rgba(20,20,35,.95); color: #fff; box-shadow: 0 4px 18px rgba(0,0,0,.45); font: 500 14px sans-serif; max-width: 94vw; }
     #vyBar button { border: 0; background: none; color: #fff; cursor: pointer; font-size: 16px; padding: 4px 6px; }
     #vyBar .vb-p { width: 34px; height: 34px; border-radius: 50%; background: #c9a3ff; color: #111; font-size: 15px; }
@@ -256,6 +256,23 @@ window.VyPlaylist = (function () {
         if (ph.length) { var row = document.createElement('div'); row.className = 'ph';
           ph.forEach(function (u, n) { var im = document.createElement('img'); im.src = u; im.alt = ''; im.loading = 'lazy'; im.onclick = function () { if (window.PhotoViewer) PhotoViewer.open(ph, n); }; row.appendChild(im); });
           el.appendChild(row); }
+        /* 🌦️ Počasí tehdy (Open-Meteo archiv, zdarma bez klíče) — načte se až po otevření bubliny. */
+        var wd = (a.date || '').slice(0, 10);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(wd)) {
+          var wx = document.createElement('div'); wx.className = 'vy-wx'; wx.style.cssText = 'margin:0 0 6px;font-size:13px;color:#2a2230';
+          el.appendChild(wx);
+          el._wx = function () {
+            var key = 'wx:' + p.ll[0].toFixed(2) + ',' + p.ll[1].toFixed(2) + ':' + wd;
+            try { var c = localStorage.getItem(key); if (c) { wx.textContent = c; return; } } catch (e) {}
+            fetch('https://archive-api.open-meteo.com/v1/archive?latitude=' + p.ll[0] + '&longitude=' + p.ll[1] + '&start_date=' + wd + '&end_date=' + wd + '&daily=weathercode,temperature_2m_max,temperature_2m_min&timezone=auto')
+              .then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+                var D = d && d.daily; if (!D || !D.time || !D.time.length || D.temperature_2m_max[0] == null) return;
+                var c0 = D.weathercode[0], ic = c0 === 0 ? '☀️' : c0 <= 2 ? '🌤️' : c0 === 3 ? '☁️' : c0 <= 48 ? '🌫️' : c0 <= 67 ? '🌧️' : c0 <= 77 ? '❄️' : c0 <= 82 ? '🌦️' : c0 <= 86 ? '🌨️' : '⛈️';
+                var t = ic + ' Tehdy ' + Math.round(D.temperature_2m_max[0]) + ' °C (v noci ' + Math.round(D.temperature_2m_min[0]) + ' °C)';
+                wx.textContent = t; try { localStorage.setItem(key, t); } catch (e) {}
+              }).catch(function () {});
+          };
+        }
         var bt = document.createElement('button'); bt.type = 'button'; bt.textContent = 'Přejít na díl ↓'; bt.onclick = function () { map.closePopup(); go(i); }; el.appendChild(bt);
         return el;
       }
@@ -326,6 +343,24 @@ window.VyPlaylist = (function () {
         chip.onclick = function () { focus(i); };
         lg.appendChild(chip);
       });
+      map.on('popupopen', function (e) { var c = e.popup.getContent(); if (c && c._wx) { var f = c._wx; c._wx = null; f(); } });
+      /* 📅 Dny výletu: klepnutí přiblíží mapu na to, kde jsem byl ten den. */
+      (function () {
+        var days = [], idxOf = {};
+        list.forEach(function (a, i) { var d = (a.date || '').slice(0, 10) || (a.created ? new Date(a.created).toISOString().slice(0, 10) : ''); if (!d) return; if (!(d in idxOf)) { idxOf[d] = days.length; days.push({ d: d, ix: [] }); } days[idxOf[d]].ix.push(i); });
+        if (days.length < 2) return;
+        var row = document.createElement('div'); row.className = 'vy-legend'; row.id = 'vyDays';
+        days.forEach(function (day, n) {
+          var pts = []; day.ix.forEach(function (i) { legs[i] && legs[i].forEach(function (p) { pts.push(p.ll); }); });
+          if (!pts.length) return;
+          var chip = document.createElement('button'); chip.type = 'button'; chip.className = 'vy-chip'; chip.style.setProperty('--c', col(n));
+          var dt = new Date(day.d + 'T12:00:00'); chip.innerHTML = '<i>📅</i><span></span>';
+          chip.lastChild.textContent = 'Den ' + (n + 1) + ' · ' + dt.getDate() + '. ' + (dt.getMonth() + 1) + '.';
+          chip.onclick = function () { if (pts.length > 1) map.fitBounds(L.latLngBounds(pts), { padding: [50, 50], maxZoom: 13 }); else map.setView(pts[0], 12); var el = document.getElementById('vy-' + day.ix[0]); if (el) { el.classList.add('flash'); setTimeout(function () { el.classList.remove('flash'); }, 2200); } };
+          row.appendChild(chip);
+        });
+        if (row.children.length > 1) lg.parentNode.insertBefore(row, lg);
+      })();
       /* 💬 Poznámka k zastávce („co se tu dělo“): bublinka u pinu. */
       var sCount = 0; legs.forEach(function (g) { g.forEach(function (p) { if (p.note) sCount++; }); });
       legs.forEach(function (g, i) {
