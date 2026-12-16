@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <title>Soundtrack roku — Moje diagnóza, můj vesmír</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="manifest" href="/manifest.json">
+  
+  <meta name="theme-color" content="#08080f">
+  <link rel="icon" href="/favicon-32.png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="description" content="Všechny písničky z mých článků a výletů na jednom místě.">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/shared.css?v=20261036">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    .nav-bar { position: relative; z-index: 10; display: flex; align-items: center; justify-content: space-between; padding: 20px 40px; }
+    .back-btn {
+      display: inline-flex; align-items: center; gap: 8px; background: var(--panel-solid);
+      border: 1px solid rgba(255,122,69,0.35); color: var(--parchment); padding: 10px 22px;
+      border-radius: 30px; font-size: 14px; font-weight: 600; text-decoration: none; transition: all .3s;
+    }
+    .back-btn:hover { border-color: var(--ember); background: rgba(255,122,69,0.18); }
+    .nav-title { font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 700; color: var(--ember); text-decoration: none; }
+    .page-header { position: relative; z-index: 10; text-align: center; padding: 0 20px 18px; }
+    .page-title { font-family: 'Space Grotesk', sans-serif; font-size: clamp(24px, 4vw, 38px); font-weight: 700; color: var(--parchment); }
+    .page-subtitle { color: var(--mist); font-size: 14.5px; margin-top: 8px; font-weight: 300; }
+    .wrap { position: relative; z-index: 10; max-width: 960px; margin: 0 auto; padding: 0 20px 60px; }
+
+    .block { background: var(--panel-solid); border: 1px solid var(--panel-border); border-radius: 16px; padding: 18px 20px; margin-bottom: 20px; }
+    .block h2 { font: 700 18px 'Space Grotesk', sans-serif; color: var(--parchment); margin-bottom: 4px; }
+    .block .hint { font-size: 13px; color: var(--mist); margin-bottom: 12px; }
+    .mform { display: grid; gap: 12px; }
+    .mform label { font-size: 13px; color: var(--mist); display: grid; gap: 4px; }
+    .mform input, .mform textarea { width: 100%; font: inherit; font-size: 15px; padding: 10px 12px; border-radius: 10px; color: var(--parchment); background: rgba(255,255,255,.05); border: 1px solid var(--panel-border); }
+    .mform textarea { min-height: 160px; resize: vertical; }
+    .mform button { justify-self: start; font: 600 15px 'Space Grotesk', sans-serif; padding: 11px 24px; border-radius: 26px; cursor: pointer; color: #08080f; background: var(--ember); border: 0; }
+    .mform button:disabled { opacity: .6; cursor: default; }
+    .hp { position: absolute !important; left: -9999px !important; width: 1px; height: 1px; overflow: hidden; }
+    .msg-ok { color: var(--nova); } .msg-err { color: #ff8a8a; }
+    .tabs { display: flex; gap: 8px; margin: 10px 0 14px; flex-wrap: wrap; }
+    .tab { font: 600 14px 'Space Grotesk', sans-serif; color: var(--parchment); background: transparent; border: 1px solid var(--panel-border); border-radius: 20px; padding: 7px 16px; cursor: pointer; }
+    .tab[aria-pressed="true"] { background: var(--ember); border-color: var(--ember); color: #08080f; }
+    ol.top { list-style: none; display: grid; gap: 8px; counter-reset: n; }
+    ol.top li { counter-increment: n; display: flex; gap: 12px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--panel-border); }
+    ol.top li:first-child { border-top: 0; }
+    ol.top li::before { content: counter(n); font: 700 18px 'Space Grotesk', sans-serif; color: var(--ember); min-width: 26px; }
+    ol.top a { color: var(--parchment); font-weight: 600; text-decoration: none; }
+    ol.top a:hover { color: var(--ember); }
+    ol.top .m { margin-left: auto; font-size: 13px; color: var(--mist); white-space: nowrap; }
+    .empty { color: var(--mist); font-size: 14px; }
+    @media (max-width: 640px) { .nav-bar { padding: 14px 16px; } .wrap { padding: 0 14px 50px; } }
+  
+    .env { display:flex; gap:14px; align-items:center; }
+    .env .ic { font-size:34px; filter:grayscale(.2); }
+    .env b { font:700 16px 'Space Grotesk',sans-serif; color:var(--parchment); display:block; }
+    .env small { color:var(--mist); font-size:13px; }
+    .letter { white-space:pre-wrap; line-height:1.7; font-size:15.5px; color:var(--parchment); margin-top:12px; }
+    .letter-meta { font-size:12.5px; color:var(--mist); }
+    .sealed { border-style:dashed; opacity:.9; }
+
+    .sg-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+    .sg-playall { font: 700 15px 'Space Grotesk', sans-serif; padding: 11px 22px; border-radius: 26px; cursor: pointer; color: #08080f; background: var(--ember); border: 0; }
+    .sg-list { list-style: none; display: grid; gap: 6px; }
+    .sg-list li { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--panel-border); border-radius: 12px; cursor: pointer; background: rgba(255,255,255,.03); }
+    .sg-list li:hover, .sg-list li.on { border-color: var(--ember); background: rgba(255,122,69,.1); }
+    .sg-n { font: 700 14px 'Space Grotesk', sans-serif; color: var(--ember); min-width: 22px; text-align: right; }
+    .sg-t { font-weight: 600; color: var(--parchment); }
+    .sg-src { margin-left: auto; text-align: right; font-size: 12.5px; color: var(--mist); }
+    .sg-src a { color: var(--mist); text-decoration: underline dotted; }
+    #sgBar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 14px; z-index: 9000; display: none; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 999px; background: rgba(20,20,35,.95); color: #fff; box-shadow: 0 4px 18px rgba(0,0,0,.45); font: 500 14px sans-serif; max-width: 94vw; }
+    #sgBar button { border: 0; background: none; color: #fff; cursor: pointer; font-size: 16px; padding: 4px 6px; }
+    #sgBar .vb-p { width: 34px; height: 34px; border-radius: 50%; background: #c9a3ff; color: #111; font-size: 15px; }
+    #sgBar .vb-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 42vw; }
+    @media (max-width: 640px) { .sg-src { display: none; } }
+  </style>
+
+<script src="/theme.js?v=2"></script>
+  <script src="/error-report.js?v=3"></script>
+</head>
+<body>
+  <a href="#sgMain" class="skip-link">Přeskočit na obsah</a>
+  <div class="bg"></div>
+  <div class="stars" id="stars"></div>
+  <div class="nav-bar">
+    <a href="/" class="back-btn">← Zpět na vesmír</a>
+    <a href="/" class="nav-title">Moje diagnóza, můj vesmír</a>
+  </div>
+  <div class="page-header">
+    <h1 class="page-title">🎶 Soundtrack roku</h1>
+    <p class="page-subtitle">Písničky z mých článků a výletů — v pořadí, jak jsem je zažil.</p>
+  </div>
+  <main class="wrap" id="sgMain" tabindex="-1">
+    <div class="block">
+      <div class="sg-bar" id="sgBarTop"></div>
+      <ul class="sg-list" id="sgList"><li class="empty">Načítám…</li></ul>
+    </div>
+  </main>
+  <script src="/shared.js?v=20261040"></script>
+  <script>
+  (function () {
+    var all = [], shown = [], idx = -1, playing = false, frame = null, bar = null;
+    function ytId(u) { var m = String(u || '').match(/(?:youtu\.be\/|[?&]v=|\/embed\/|\/shorts\/)([\w-]{11})/); return m ? m[1] : ''; }
+    function ts(a) { if (a.date) { var t = new Date(a.date).getTime(); if (!isNaN(t)) return t; } return typeof a.created === 'number' ? a.created : (new Date(a.created).getTime() || 0); }
+    function fmt(t) { return t ? new Date(t).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric' }) : ''; }
+    function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+    function post(o) { if (frame && frame.contentWindow) frame.contentWindow.postMessage(JSON.stringify(o), '*'); }
+    function ensureBar() {
+      if (bar) return bar;
+      bar = el('div'); bar.id = 'sgBar';
+      bar.innerHTML = '<button type="button" class="vb-prev" title="Předchozí">⏮</button><button type="button" class="vb-p" title="Hrát / pauza">⏸</button><button type="button" class="vb-next" title="Další">⏭</button><span class="vb-t"></span><button type="button" class="vb-x" title="Zastavit">✖</button>';
+      document.body.appendChild(bar);
+      bar.querySelector('.vb-p').onclick = toggle; bar.querySelector('.vb-next').onclick = function () { go(idx + 1); };
+      bar.querySelector('.vb-prev').onclick = function () { go(idx - 1); }; bar.querySelector('.vb-x').onclick = stop;
+      return bar;
+    }
+    function paint() {
+      var b = ensureBar(); b.style.display = frame ? 'flex' : 'none';
+      b.querySelector('.vb-p').textContent = playing ? '⏸' : '▶';
+      b.querySelector('.vb-t').textContent = shown[idx] ? '🎵 ' + (idx + 1) + '/' + shown.length + ' · ' + shown[idx].t : '';
+      Array.prototype.forEach.call(document.querySelectorAll('#sgList li'), function (li, n) { li.classList.toggle('on', frame && n === idx); });
+    }
+    function go(i) {
+      if (!shown.length) return;
+      if (i < 0) i = shown.length - 1; if (i >= shown.length) i = 0; idx = i;
+      if (frame) frame.remove();
+      frame = el('iframe'); frame.allow = 'autoplay; encrypted-media'; frame.title = 'Soundtrack'; frame.referrerPolicy = 'strict-origin-when-cross-origin';
+      frame.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;border:0;left:0;top:0';
+      frame.onload = function () { post({ event: 'listening', id: 1, channel: 'widget' }); };
+      frame.src = 'https://www.youtube-nocookie.com/embed/' + shown[idx].id + '?autoplay=1&playsinline=1&enablejsapi=1&rel=0';
+      document.body.appendChild(frame); playing = true; paint();
+    }
+    function toggle() { if (!frame) return go(Math.max(idx, 0)); post({ event: 'command', func: playing ? 'pauseVideo' : 'playVideo', args: [] }); playing = !playing; paint(); }
+    function stop() { if (frame) frame.remove(); frame = null; playing = false; paint(); }
+    window.addEventListener('message', function (e) {
+      if (!frame || e.source !== frame.contentWindow) return;
+      var d = e.data; try { if (typeof d === 'string') d = JSON.parse(d); } catch (x) { return; }
+      if (!d) return;
+      var st = d.event === 'onStateChange' ? d.info : (d.info && d.event === 'infoDelivery' ? d.info.playerState : undefined);
+      if (st === 0) go(idx + 1);
+    });
+    function render(year) {
+      stop(); idx = -1;
+      shown = all.filter(function (x) { return !year || x.year === year; });
+      var ul = document.getElementById('sgList'); ul.textContent = '';
+      if (!shown.length) { ul.appendChild(el('li', 'empty', 'Zatím tu žádná hudba není.')); return; }
+      shown.forEach(function (x, n) {
+        var li = el('li'); li.appendChild(el('span', 'sg-n', String(n + 1))); li.appendChild(el('span', 'sg-t', x.t));
+        var src = el('span', 'sg-src'); var a = el('a', null, x.from); a.href = x.href; a.addEventListener('click', function (e) { e.stopPropagation(); }); src.appendChild(a);
+        if (x.ts) src.appendChild(el('div', null, fmt(x.ts))); li.appendChild(src);
+        li.onclick = function () { go(n); }; ul.appendChild(li);
+      });
+    }
+    function head(years) {
+      var top = document.getElementById('sgBarTop'); top.textContent = '';
+      var pb = el('button', 'sg-playall', '▶ Přehrát vše'); pb.type = 'button'; pb.onclick = function () { go(0); }; top.appendChild(pb);
+      if (years.length > 1) {
+        var tabs = el('div', 'tabs'); tabs.style.margin = '0';
+        [0].concat(years).forEach(function (y) {
+          var t = el('button', 'tab', y ? String(y) : 'Vše'); t.type = 'button'; t.setAttribute('aria-pressed', y === 0 ? 'true' : 'false');
+          t.onclick = function () { Array.prototype.forEach.call(tabs.children, function (c) { c.setAttribute('aria-pressed', 'false'); }); t.setAttribute('aria-pressed', 'true'); render(y); };
+          tabs.appendChild(t);
+        });
+        top.appendChild(tabs);
+      }
+    }
+    async function load() {
+      try {
+        var r1 = await fetch('/api/articles/list'), arts = r1.ok ? await r1.json() : [];
+        var r2 = await fetch('/api/subsections/list'), subs = r2.ok ? await r2.json() : [];
+        arts = (Array.isArray(arts) ? arts : []).filter(function (a) { return a && a.published !== false && !a.unlisted; });
+        var seen = {}, out = [];
+        arts.forEach(function (a) {
+          var m = a.music; if (!m || !/^[\w-]{11}$/.test(m.id || '') || seen[m.id]) return; seen[m.id] = 1;
+          out.push({ id: m.id, t: m.title || 'Píseň z článku', ts: ts(a), from: a.title || 'Článek', href: '/article?id=' + encodeURIComponent(a.id) });
+        });
+        (Array.isArray(subs) ? subs : []).forEach(function (s) {
+          var mine = arts.filter(function (a) { return String(a.subsectionId || '') === String(s.id); }).map(ts).filter(Boolean).sort();
+          (s.music || []).forEach(function (m) {
+            var id = ytId(m && m.u); if (!id || seen[id]) return; seen[id] = 1;
+            out.push({ id: id, t: m.t || 'Píseň z výletu', ts: mine[0] || 0, from: '🧭 ' + (s.name || 'Výlet'), href: '/vylet?s=' + encodeURIComponent(s.sectionId || '') + '&sub=' + encodeURIComponent(s.id) });
+          });
+        });
+        out.sort(function (a, b) { return (a.ts || 9e15) - (b.ts || 9e15); });
+        out.forEach(function (x) { x.year = x.ts ? new Date(x.ts).getFullYear() : 0; });
+        all = out;
+        var years = []; out.forEach(function (x) { if (x.year && years.indexOf(x.year) < 0) years.push(x.year); });
+        years.sort();
+        if (!out.length) { document.getElementById('sgList').innerHTML = '<li class="empty">Zatím tu žádná hudba není — přidej ji v editoru článku (🎵) nebo u výletu.</li>'; return; }
+        head(years); render(0);
+      } catch (e) { document.getElementById('sgList').innerHTML = '<li class="empty">Nepodařilo se načíst.</li>'; }
+    }
+    load();
+  })();
+  </script>
+</body>
+</html>
