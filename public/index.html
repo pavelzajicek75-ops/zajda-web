@@ -357,6 +357,20 @@
     @media (max-width: 900px) {
       .section-panel .panel-cover { aspect-ratio: auto; display: block; width: min(200px, calc(100% - 24px)); max-width: none; height: auto; max-height: 267px; margin: 12px auto 0; border: 0; border-radius: 10px; object-fit: cover; }
     }
+    /* 📱 Mobil: tři odkazy (Napiš mi / Zeptej se / Dopisy) v jedné řadě, kompaktní spodek, bez prázdných sekcí. PC beze změny. */
+    .quick-icons { display: contents; }
+    @media (max-width: 700px) {
+      .quick-icons { display: flex; gap: 8px; margin-top: 4px; }
+      .quick-icons .site-status { flex: 1 1 0; margin-top: 10px; padding: 8px 4px; text-align: center; font-size: 13px; white-space: nowrap; }
+      .quick-icons .site-status[hidden] { display: none; }
+      .follow-box { margin-top: 18px; }
+      .follow-t { display: none; }
+      .follow-btns { gap: 6px; }
+      .follow-btns .fun-action-btn { padding: 7px 12px; font-size: 13px; }
+      .follow-msg:empty, .follow-box.nopush #pushMsg { display: none; }
+      .site-footer .ft-rss { display: none; }
+      .section-panel.sp-empty { display: none; }
+    }
     /* PC: všechny bloky (velká karta, aktuality, citát dne, karty sekcí) mají stejnou šířku i okraje */
     @media (min-width: 901px) {
       .top-grid { padding-left: 0; padding-right: 0; }
@@ -791,7 +805,7 @@
   </script>
 
   <div class="intro-bottom">
-    <div class="intro-text"><span class="intro-highlight">Jsem Zajda.</span> Trochu cvok a občasný zapisovatel vlastního života. Tohle je místo, kam si odkládám vzpomínky z cest, příběhy z míst, kde byl občas pořádný rachot...<div class="intro-timeline-note" id="introTimelineNote"></div><div class="site-status" id="siteStatus" hidden></div><a class="pinned-card" id="pinnedCard" href="#" hidden></a> <a class="site-status" id="writeMe" href="/napis-mi" hidden>✉️ Napiš mi</a> <a class="site-status" id="askMe" href="/zeptej-se" hidden>❓ Zeptej se</a> <a class="pinned-card" id="memoryCard" href="#" hidden></a> <a class="site-status" id="lettersLink" href="/dopisy" hidden>📮 Dopisy</a></div>
+    <div class="intro-text"><span class="intro-highlight">Jsem Zajda.</span> Trochu cvok a občasný zapisovatel vlastního života. Tohle je místo, kam si odkládám vzpomínky z cest, příběhy z míst, kde byl občas pořádný rachot...<div class="intro-timeline-note" id="introTimelineNote"></div><div class="site-status" id="siteStatus" hidden></div><a class="pinned-card" id="pinnedCard" href="#" hidden></a> <div class="quick-icons"><a class="site-status" id="writeMe" href="/napis-mi" hidden>✉️ Napiš mi</a> <a class="site-status" id="askMe" href="/zeptej-se" hidden>❓ Zeptej se</a> <a class="site-status" id="lettersLink" href="/dopisy" hidden>📮 Dopisy</a></div><a class="pinned-card" id="memoryCard" href="#" hidden></a></div>
   </div>
 
   <div class="follow-box" id="followBox">
@@ -805,9 +819,10 @@
     <p class="follow-msg" id="installTip" hidden></p>
     <p class="follow-msg" id="pushMsg" role="status"></p>
   </div>
+  <script>(function(){var m=document.getElementById('pushMsg'),b=document.getElementById('followBox');if(!m||!b)return;function c(){b.classList.toggle('nopush',/nepodporuje/i.test(m.textContent||''));}new MutationObserver(c).observe(m,{childList:true,characterData:true,subtree:true});c();})();</script>
 
   <footer class="site-footer">
-    <a href="/citaty" id="quoteTvLink">✦ Citáty</a> · <a href="/rss.xml">📡 RSS feed</a> · © <span id="footerYear"></span> Zajda
+    <a href="/citaty" id="quoteTvLink">✦ Citáty</a> <span class="ft-rss">· <a href="/rss.xml">📡 RSS feed</a></span> · © <span id="footerYear"></span> Zajda
   </footer>
 
   <a href="#" class="reaction-ticker" id="reactionTicker" hidden></a>
@@ -2098,6 +2113,7 @@
             }
 
             var totalCount = renderPanelArticles('newest');
+            if (!totalCount && sec.id !== 'about') panel.classList.add('sp-empty');
 
             var panelToggle = body.querySelector('.panel-sort-toggle');
             if (panelToggle && totalCount > 1) {
