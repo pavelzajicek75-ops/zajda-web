@@ -352,10 +352,10 @@
     .search-snippet mark { background: rgba(255,122,69,.3); color: inherit; border-radius: 3px; padding: 0 2px; }
     .search-panel input::placeholder { color: var(--mist-dim); }
 
-    /* 📱 Mobil: titulní fotky sekcí všechny stejně široké a celé (bez ořezu). PC se nemění. */
+    /* 📱 Mobil: titulní fotky sekcí menší (výška max 150 px), celé; fotky vyšší než 3:4 se nahoře a dole ořežou na 3:4. PC se nemění. */
     @media (max-width: 700px) {
-      .section-panel .panel-cover { aspect-ratio: auto; width: 100%; max-width: 100%; height: auto; max-height: none; margin: 0; border: 0; border-radius: 0; object-fit: contain; }
-      .section-panel .panel-cover { display: block; }
+      .section-panel .panel-cover { aspect-ratio: auto; display: block; width: auto; max-width: 100%; height: auto; max-height: 150px; margin: 12px auto 0; border: 0; border-radius: 10px; object-fit: contain; }
+      .section-panel .panel-cover.sp-tall { aspect-ratio: 3 / 4; height: 150px; width: auto; object-fit: cover; }
     }
     /* PC: všechny bloky (velká karta, aktuality, citát dne, karty sekcí) mají stejnou šířku i okraje */
     @media (min-width: 901px) {
@@ -1980,6 +1980,7 @@
 
             var img = document.createElement('img');
             img.className = 'panel-cover';
+          img.addEventListener('load', function () { if (this.naturalWidth && this.naturalHeight / this.naturalWidth > 4 / 3 + 0.01) this.classList.add('sp-tall'); else this.classList.remove('sp-tall'); });
             img.alt = 'Fotografie Zajdy — ' + sec.name;
             img.src = '/images/placeholder.jpg';
             img.onerror = function() { this.src = '/images/placeholder.jpg'; };
