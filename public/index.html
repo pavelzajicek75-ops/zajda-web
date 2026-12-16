@@ -786,7 +786,7 @@
   </script>
 
   <div class="intro-bottom">
-    <div class="intro-text"><span class="intro-highlight">Jsem Zajda.</span> Trochu cvok a občasný zapisovatel vlastního života. Tohle je místo, kam si odkládám vzpomínky z cest, příběhy z míst, kde byl občas pořádný rachot...<div class="intro-timeline-note" id="introTimelineNote"></div><div class="site-status" id="siteStatus" hidden></div><a class="pinned-card" id="pinnedCard" href="#" hidden></a> <a class="site-status" id="writeMe" href="/napis-mi" hidden>✉️ Napiš mi</a> <a class="site-status" id="askMe" href="/zeptej-se" hidden>❓ Zeptej se</a> <a class="site-status" id="lettersLink" href="/dopisy" hidden>📮 Dopisy</a></div>
+    <div class="intro-text"><span class="intro-highlight">Jsem Zajda.</span> Trochu cvok a občasný zapisovatel vlastního života. Tohle je místo, kam si odkládám vzpomínky z cest, příběhy z míst, kde byl občas pořádný rachot...<div class="intro-timeline-note" id="introTimelineNote"></div><div class="site-status" id="siteStatus" hidden></div><a class="pinned-card" id="pinnedCard" href="#" hidden></a> <a class="site-status" id="writeMe" href="/napis-mi" hidden>✉️ Napiš mi</a> <a class="site-status" id="askMe" href="/zeptej-se" hidden>❓ Zeptej se</a> <a class="pinned-card" id="memoryCard" href="#" hidden></a> <a class="site-status" id="lettersLink" href="/dopisy" hidden>📮 Dopisy</a></div>
   </div>
 
   <div class="follow-box" id="followBox">
@@ -1921,6 +1921,22 @@
           }));
           results.innerHTML = rendered.join('');
         }
+        // 🧭 výlety / podsekce (název, popis, zastávky) — pod články
+        try {
+          if (tokens.length && !filtering) {
+            if (!window._subsCache) { var sr = await fetch('/api/subsections/list'); window._subsCache = sr.ok ? await sr.json() : []; }
+            var subHits = (window._subsCache || []).filter(function(x) {
+              var hay = norm([x.title, x.name, x.description, x.desc].join(' '));
+              return tokens.every(function(t) { return hay.indexOf(t) !== -1; });
+            }).slice(0, 4);
+            if (subHits.length) {
+              results.insertAdjacentHTML('beforeend', subHits.map(function(x) {
+                return '<a class="article-link" href="/vylet?s=' + encodeURIComponent(x.sectionId || '') + '&sub=' + encodeURIComponent(x.id) + '"><span class="art-title">🧭 ' + escapeHtml(x.title || x.name || 'Výlet') + '</span><span class="art-date">Výlet / sekce</span></a>';
+              }).join(''));
+              var nr = results.querySelector('.search-no-results'); if (nr) nr.remove();
+            }
+          }
+        } catch (e) { /* výlety jsou bonus */ }
         results.classList.add('open');
       }
     }
@@ -2288,5 +2304,6 @@
   } catch (e) {}
 })();
 </script>
+<script src="/dnes-pred-rokem.js?v=1" defer></script>
 </body>
 </html>
