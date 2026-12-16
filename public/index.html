@@ -352,10 +352,10 @@
     .search-snippet mark { background: rgba(255,122,69,.3); color: inherit; border-radius: 3px; padding: 0 2px; }
     .search-panel input::placeholder { color: var(--mist-dim); }
 
-    /* 📱 Mobil: titulní fotky sekcí všechny stejně široké a celé (bez ořezu). PC se nemění. */
+    /* 📱 Mobil: titulní fotky sekcí mají všechny stejnou šířku (200 px, vystředěné); výška nejvýš 267 px (poměr 3:4) —
+       fotky na výšku se nahoře a dole oříznou, fotky na šířku zůstanou celé. PC se nemění. */
     @media (max-width: 700px) {
-      .section-panel .panel-cover { aspect-ratio: auto; width: 100%; max-width: 100%; height: auto; max-height: none; margin: 0; border: 0; border-radius: 0; object-fit: contain; }
-      .section-panel .panel-cover { display: block; }
+      .section-panel .panel-cover { aspect-ratio: auto; display: block; width: min(200px, calc(100% - 24px)); max-width: none; height: auto; max-height: 267px; margin: 12px auto 0; border: 0; border-radius: 10px; object-fit: cover; }
     }
     /* PC: všechny bloky (velká karta, aktuality, citát dne, karty sekcí) mají stejnou šířku i okraje */
     @media (min-width: 901px) {
