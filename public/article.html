@@ -258,6 +258,7 @@
     }
 
     /* === „Co se mnou ta cesta udělala" === */
+    #hdrListen { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .art-music { margin: 24px 0 8px; padding: 14px 16px; border-radius: 14px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); }
     .art-music .am-lab { font: 600 12px 'Space Grotesk', sans-serif; letter-spacing: .14em; text-transform: uppercase; opacity: .7; margin-bottom: 8px; }
     .art-music button.am-play { display: flex; gap: 12px; align-items: center; width: 100%; border: 0; background: none; color: inherit; cursor: pointer; text-align: left; font: 500 16px 'Space Grotesk', sans-serif; }
@@ -1286,7 +1287,7 @@
       (sectionName ? '<span class="meta-badge">' + escapeHtml(sectionName) + '</span>' : '') +
       (dateStr ? '<span class="meta-item">' + escapeHtml(dateStr) + '</span>' : '') +
       '<span class="meta-item">📖 ~' + readingMinutes + ' min čtení</span>' +
-      ((article.music && /^[\w-]{11}$/.test(article.music.id || '')) ? '<button type="button" class="reader-toggle" id="hdrListen" data-mode="' + (article.music.mode === 'audio' ? 'audio' : 'video') + '" data-id="' + article.music.id + '" title="' + escapeHtml(article.music.title || 'Hudba k článku') + '">🔊 Poslechnout</button>' : '') +
+      ((article.music && /^[\w-]{11}$/.test(article.music.id || '')) ? '<button type="button" class="reader-toggle" id="hdrListen" data-mode="' + (article.music.mode === 'audio' ? 'audio' : 'video') + '" data-id="' + article.music.id + '" title="' + escapeHtml(article.music.title || 'Hudba k článku') + '">🔊 Poslechnout' + (article.music.title ? ' · ' + escapeHtml(article.music.title) : '') + '</button>' : '') +
       '<button type="button" class="reader-toggle" id="readerToggle" aria-pressed="false" title="Větší písmo, jen text a fotky">📖 Čtecí režim</button>' +
       '</div></div>';
     if (article.coverUrl) {
@@ -1493,7 +1494,7 @@
   }
   function paint() {
     var h = document.getElementById('hdrListen');
-    if (h) h.textContent = state.playing ? '⏸ Pozastavit' : '🔊 Poslechnout';
+    if (h) h.textContent = (state.playing ? '⏸ Pozastavit' : '🔊 Poslechnout') + (state.title ? ' · ' + state.title : '');
     var b = bar(); b.style.display = frame() ? 'flex' : 'none';
     b.querySelector('#abP').textContent = state.playing ? '⏸' : '▶';
     b.querySelector('#abT').textContent = '🔊 ' + (state.title || 'Hudba k článku');
@@ -1532,7 +1533,7 @@
   new MutationObserver(hoist).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener('click', function (e) {
     var hl = e.target.closest && e.target.closest('#hdrListen'); if (!hl) return;
-    if (!state.id) { state.id = hl.getAttribute('data-id'); state.mode = hl.getAttribute('data-mode') || 'audio'; state.title = hl.getAttribute('title') || ''; }
+    if (!state.id) { state.id = hl.getAttribute('data-id'); state.mode = hl.getAttribute('data-mode') || 'audio'; state.title = hl.getAttribute('title') === 'Hudba k článku' ? '' : (hl.getAttribute('title') || ''); }
     toggle();
   });
 })();
