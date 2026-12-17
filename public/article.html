@@ -258,6 +258,7 @@
     }
 
     /* === „Co se mnou ta cesta udělala" === */
+    .art-music-note { margin: 8px auto 0; max-width: 560px; text-align: center; font-style: italic; font-size: 13.5px; color: var(--mist, #aab); opacity: .9; }
     #hdrListen { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .art-music { margin: 24px 0 8px; padding: 14px 16px; border-radius: 14px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); }
     .art-music .am-lab { font: 600 12px 'Space Grotesk', sans-serif; letter-spacing: .14em; text-transform: uppercase; opacity: .7; margin-bottom: 8px; }
@@ -1289,7 +1290,9 @@
       '<span class="meta-item">📖 ~' + readingMinutes + ' min čtení</span>' +
       ((article.music && /^[\w-]{11}$/.test(article.music.id || '')) ? '<button type="button" class="reader-toggle" id="hdrListen" data-mode="' + (article.music.mode === 'audio' ? 'audio' : 'video') + '" data-id="' + article.music.id + '" title="' + escapeHtml(article.music.title || 'Hudba k článku') + '">🔊 Poslechnout' + (article.music.title ? ' · ' + escapeHtml(article.music.title) : '') + '</button>' : '') +
       '<button type="button" class="reader-toggle" id="readerToggle" aria-pressed="false" title="Větší písmo, jen text a fotky">📖 Čtecí režim</button>' +
-      '</div></div>';
+      '</div>' +
+      ((article.music && article.music.note && /^[\w-]{11}$/.test(article.music.id || '')) ? '<p class="art-music-note">♪ ' + escapeHtml(article.music.note) + '</p>' : '') +
+      '</div>';
     if (article.coverUrl) {
       html += '<header class="article-cover">';
       // ★ ZMĚNA: dřív alt="" (dekorativní přístup) — u fotoreportáže je

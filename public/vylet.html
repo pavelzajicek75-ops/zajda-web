@@ -16,7 +16,7 @@
   <script>
 /* ▶ Playlist výletu — písničky z YouTube odkazů hrají za sebou (jen zvuk), ovládání je v plovoucí liště */
 window.VyPlaylist = (function () {
-  var list = [], idx = 0, playing = false, frame = null, bar = null;
+  var list = [], idx = 0, playing = false, frame = null, bar = null, single = null, plBtn = null, plBox = null;
   function ytId(u) { var m = String(u || '').match(/(?:youtu\.be\/|[?&]v=|\/embed\/|\/shorts\/)([\w-]{11})/); return m ? m[1] : ''; }
   function post(o) { if (frame && frame.contentWindow) frame.contentWindow.postMessage(JSON.stringify(o), '*'); }
   function ensureBar() {
@@ -39,20 +39,39 @@ window.VyPlaylist = (function () {
     document.body.appendChild(frame); playing = true; paint(); try { navigator.sendBeacon('/api/music/play', new Blob([JSON.stringify({ id: list[idx].id, title: list[idx].t })], { type: 'application/json' })); } catch (e) {}
   }
   function toggle() { if (!frame) return go(idx); post({ event: 'command', func: playing ? 'pauseVideo' : 'playVideo', args: [] }); playing = !playing; paint(); }
-  function stop() { if (frame) frame.remove(); frame = null; playing = false; paint(); }
+  var savedList = null;
+  function stop() { if (frame) frame.remove(); frame = null; playing = false; if (single) { list = savedList || list; single = null; savedList = null; } paint(); }
   window.addEventListener('message', function (e) {
     if (!frame || e.source !== frame.contentWindow) return;
     var d = e.data; try { if (typeof d === 'string') d = JSON.parse(d); } catch (x) { return; }
     if (!d) return;
     var st = d.event === 'onStateChange' ? d.info : (d.info && d.event === 'infoDelivery' ? d.info.playerState : undefined);
-    if (st === 0) go(idx + 1);
+    if (st === 0) { if (single) stop(); else go(idx + 1); }
   });
+  function btn() {
+    if (!list.length) return;
+    if (!plBtn) {
+      if (!plBox) { plBox = document.createElement('div'); plBox.className = 'vy-music'; var d = document.getElementById('vyDesc'); if (!d) return; d.insertAdjacentElement('afterend', plBox); }
+      plBtn = document.createElement('button'); plBtn.type = 'button'; plBtn.className = 'vy-plist'; plBtn.onclick = function () { if (single) stop(); go(0); }; plBox.appendChild(plBtn);
+    }
+    plBtn.textContent = '▶ Přehrát celý výlet (' + list.length + ')';
+  }
   return {
     init: function (music, box) {
       list = (music || []).map(function (m) { return m && m.t ? { t: m.t, id: ytId(m.u) } : null; }).filter(function (x) { return x && x.id; });
-      if (!list.length) return;
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'vy-plist'; b.textContent = '▶ Přehrát celý výlet (' + list.length + ')';
-      b.onclick = function () { go(0); }; box.appendChild(b);
+      plBox = box; btn();
+    },
+    /* hudba z jednotlivých dílů (písnička k článku) se přidá do playlistu výletu */
+    addTracks: function (arr) {
+      (arr || []).forEach(function (t) { if (t && /^[\w-]{11}$/.test(t.id || '') && !list.some(function (x) { return x.id === t.id; })) list.push({ t: t.t || 'Píseň z výletu', id: t.id }); });
+      btn();
+    },
+    /* přehraje jen jednu písničku (z bubliny na mapě) */
+    playOne: function (id, t) {
+      if (single && single.id === id && frame && playing) { stop(); return false; }
+      if (!single) savedList = list;
+      single = { id: id, t: t || 'Píseň z výletu' }; list = [single]; go(0);
+      return true;
     }
   };
 })();
@@ -273,6 +292,15 @@ window.VyPlaylist = (function () {
               }).catch(function () {});
           };
         }
+        /* 🎵 Písnička k tomuto dílu (z políčka 🎵 u článku) */
+        if (a.music && /^[\w-]{11}$/.test(a.music.id || '') && window.VyPlaylist) {
+          var mu = document.createElement('button'); mu.type = 'button'; mu.style.cssText = 'display:block;width:100%;margin:0 0 6px;padding:6px 8px;border:1px solid #c9a3ff;border-radius:8px;background:#f3ebff;color:#2a2230;font:500 13px sans-serif;text-align:left;cursor:pointer';
+          var mt = a.music.title || 'Píseň k dílu';
+          mu.textContent = '🎵 ' + mt + '  ▶';
+          mu.onclick = function (ev) { ev.stopPropagation(); var on = VyPlaylist.playOne(a.music.id, mt); mu.textContent = '🎵 ' + mt + (on ? '  ⏸' : '  ▶'); };
+          el.appendChild(mu);
+          if (a.music.note) { var mn = document.createElement('div'); mn.style.cssText = 'margin:0 0 6px;font-size:12.5px;font-style:italic;color:#5a4a68'; mn.textContent = '♪ ' + a.music.note; el.appendChild(mn); }
+        }
         var bt = document.createElement('button'); bt.type = 'button'; bt.textContent = 'Přejít na díl ↓'; bt.onclick = function () { map.closePopup(); go(i); }; el.appendChild(bt);
         return el;
       }
@@ -343,6 +371,7 @@ window.VyPlaylist = (function () {
         chip.onclick = function () { focus(i); };
         lg.appendChild(chip);
       });
+      if (window.VyPlaylist) VyPlaylist.addTracks(list.filter(function (a) { return a.music && a.music.id; }).map(function (a) { return { id: a.music.id, t: a.music.title }; }));
       map.on('popupopen', function (e) { var c = e.popup.getContent(); if (c && c._wx) { var f = c._wx; c._wx = null; f(); } });
       /* 📅 Dny výletu: klepnutí přiblíží mapu na to, kde jsem byl ten den. */
       (function () {

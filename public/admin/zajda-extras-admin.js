@@ -145,12 +145,70 @@
     } catch (e) { $('msBody').textContent = 'Nepodařilo se načíst: ' + e.message; }
   };
 
+
+  /* ---------- 🎵 Hudba k článkům (hromadně) ---------- */
+  function ytIdOf(u) { var m = String(u || '').match(/(?:youtu\.be\/|[?&]v=|\/embed\/|\/shorts\/)([\w-]{11})/); return m ? m[1] : (/^[\w-]{11}$/.test(String(u || '').trim()) ? String(u).trim() : ''); }
+  async function titleOf(id) { try { var j = await api('/api/music/title?id=' + id); return j.label || j.title || ''; } catch (e) { return ''; } }
+  window.showMusicTable = async function () {
+    var m = modal('🎵 Hudba k článkům', '<div id="mtBody">Načítám…</div>');
+    var arts;
+    try { arts = await api('/api/articles/list'); arts = (Array.isArray(arts) ? arts : []).sort(function (a, b) { return (b.created || 0) - (a.created || 0); }); }
+    catch (e) { $('mtBody').textContent = 'Nepodařilo se načíst: ' + e.message; return; }
+    var inp = 'width:100%;padding:6px 8px;border-radius:8px;background:var(--surface-2,#1a2338);color:inherit;border:1px solid var(--border-soft,#2a3350);font:inherit;font-size:13px';
+    $('mtBody').innerHTML = '<p style="font-size:12.5px;color:var(--text-muted);margin:0 0 8px">Vlož odkaz z YouTube ke každému článku, ke kterému chceš hudbu. Název se doplní sám. Prázdné políčko = hudba beze změny; napiš „-“ pro odebrání.</p>' +
+      '<div style="max-height:55vh;overflow:auto">' + arts.map(function (a, n) {
+        var cur = a.music && a.music.id ? a.music : null;
+        return '<div style="display:grid;grid-template-columns:1fr;gap:4px;border-top:1px solid var(--border-soft,#263252);padding:8px 0"><b style="font-size:13.5px">' + esc(a.title || 'Bez názvu') + '</b>' +
+          (cur ? '<span style="font-size:12px;color:var(--text-muted)">Teď: 🎶 ' + esc(cur.title || cur.id) + '</span>' : '') +
+          '<div style="display:flex;gap:6px"><input data-n="' + n + '" style="' + inp + '" placeholder="https://youtu.be/…">' +
+          '<select data-m="' + n + '" style="' + inp + ';width:110px"><option value="audio"' + (!cur || cur.mode === 'audio' ? ' selected' : '') + '>🔊 zvuk</option><option value="video"' + (cur && cur.mode === 'video' ? ' selected' : '') + '>🎬 video</option></select></div></div>';
+      }).join('') + '</div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn" id="mtNo">Zavřít</button><button class="btn btn-blue" id="mtOk">💾 Uložit změny</button></div>';
+    $('mtNo').onclick = function () { m.remove(); };
+    $('mtOk').onclick = async function () {
+      var ok = 0, fail = 0, btn = $('mtOk'); btn.disabled = true; btn.textContent = 'Ukládám…';
+      for (var n = 0; n < arts.length; n++) {
+        var v = ($('mtBody').querySelector('[data-n="' + n + '"]').value || '').trim(); if (!v) continue;
+        var a = arts[n], music = null;
+        if (v !== '-') {
+          var id = ytIdOf(v); if (!id) { fail++; continue; }
+          music = { id: id, title: await titleOf(id) || (a.music && a.music.id === id ? a.music.title : '') || '', mode: $('mtBody').querySelector('[data-m="' + n + '"]').value, note: a.music && a.music.id === id ? (a.music.note || '') : '' };
+        }
+        try {
+          var r = await fetch('/api/articles/update', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: a.id, music: music }) });
+          if (r.ok) ok++; else fail++;
+        } catch (e) { fail++; }
+      }
+      toast(ok + ' článků uloženo' + (fail ? ', ' + fail + ' se nepovedlo' : ''), fail ? 'error' : 'success');
+      if (ok && !fail) m.remove(); else { btn.disabled = false; btn.textContent = '💾 Uložit změny'; }
+    };
+  };
+
+  /* ---------- 🎶 Písničky, které mě vystihují (stránka O Zajdovi) ---------- */
+  window.editAboutSongs = async function () {
+    var cur = []; try { cur = (await api('/api/about/songs')).items || []; } catch (e) {}
+    var inp = 'width:100%;padding:7px 9px;border-radius:8px;background:var(--surface-2,#1a2338);color:inherit;border:1px solid var(--border-soft,#2a3350);font:inherit;font-size:13px';
+    var rows = ''; for (var i = 0; i < 5; i++) { var c = cur[i] || {}; rows += '<div style="border-top:1px solid var(--border-soft,#263252);padding:8px 0;display:grid;gap:5px"><input data-u="' + i + '" style="' + inp + '" placeholder="Odkaz z YouTube ' + (i + 1) + '" value="' + (c.id ? 'https://youtu.be/' + esc(c.id) : '') + '"><div style="font-size:12px;color:var(--text-muted)" data-tl="' + i + '">' + esc(c.t || '') + '</div><input data-nt="' + i + '" maxlength="240" style="' + inp + '" placeholder="Jedna věta — proč mě vystihuje" value="' + esc(c.note || '') + '"></div>'; }
+    var m = modal('🎶 Písničky, které mě vystihují', '<p style="font-size:12.5px;color:var(--text-muted);margin:0 0 8px">Až 5 písniček, každá s jednou větou. Ukážou se na stránce „O Zajdovi". Název se doplní sám z odkazu.</p>' + rows + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn" id="asNo">Zrušit</button><button class="btn btn-blue" id="asOk">💾 Uložit</button></div>');
+    $('asNo').onclick = function () { m.remove(); };
+    $('asOk').onclick = async function () {
+      var items = [], btn = $('asOk'); btn.disabled = true;
+      for (var i = 0; i < 5; i++) {
+        var u = m.querySelector('[data-u="' + i + '"]').value.trim(); if (!u) continue;
+        var id = ytIdOf(u); if (!id) { toast('Řádek ' + (i + 1) + ': není odkaz z YouTube', 'error'); btn.disabled = false; return; }
+        var prev = cur.filter(function (x) { return x.id === id; })[0];
+        items.push({ id: id, t: (prev && prev.t) || await titleOf(id) || 'Píseň ' + (i + 1), note: m.querySelector('[data-nt="' + i + '"]').value.trim() });
+      }
+      try { await api('/api/about/songs', { items: items }); toast('Písničky uloženy', 'success'); m.remove(); } catch (e) { toast('Uložení se nepovedlo: ' + e.message, 'error'); btn.disabled = false; }
+    };
+  };
   /* tlačítka do lišty Články + připomínka stažení zálohy */
   function toolbar() {
     var q = document.querySelector('[data-key="quickEntry"]'); if (!q || $('btnDrafts')) return;
     var b1 = document.createElement('button'); b1.className = 'btn btn-sm'; b1.id = 'btnDrafts'; b1.type = 'button'; b1.textContent = '📝 Rozepsané'; b1.onclick = window.showDrafts;
     var b2 = document.createElement('button'); b2.className = 'btn btn-sm'; b2.id = 'btnMusicStats'; b2.type = 'button'; b2.textContent = '🎵 Statistiky písniček'; b2.onclick = window.showMusicStats;
-    q.insertAdjacentElement('afterend', b2); q.insertAdjacentElement('afterend', b1);
+    var b3 = document.createElement('button'); b3.className = 'btn btn-sm'; b3.id = 'btnMusicTable'; b3.type = 'button'; b3.textContent = '🎵 Hudba k článkům'; b3.onclick = window.showMusicTable;
+    var b4 = document.createElement('button'); b4.className = 'btn btn-sm'; b4.id = 'btnAboutSongs'; b4.type = 'button'; b4.textContent = '🎶 Písničky o mně'; b4.onclick = window.editAboutSongs;
+    q.insertAdjacentElement('afterend', b4); q.insertAdjacentElement('afterend', b3); q.insertAdjacentElement('afterend', b2); q.insertAdjacentElement('afterend', b1);
   }
   function backupBanner() {
     if ($('backupBanner')) return;
