@@ -27,12 +27,24 @@
     var cur = [];
     try { var a = await api('/api/subsections/list'); cur = ((Array.isArray(a) ? a : []).find(function (x) { return String(x.id) === String(id); }) || {}).music || []; } catch (e) {}
     var lines = cur.map(function (m) { return m.t + (m.u ? ' | ' + m.u : ''); }).join('\n');
-    var m = modal('🎵 Hudba z cesty', '<p style="font-size:12.5px;color:var(--text-muted,#92a0bc);margin:0 0 8px">Jeden řádek = jedna písnička (max 8): <b>Píseň – interpret</b> a volitelně <b>| https://odkaz</b> na YouTube/Spotify. Ukáže se na stránce výletu.</p>' +
-      '<textarea id="xmText" rows="8" style="width:100%;padding:10px;border-radius:10px;background:var(--surface-2,#1a2338);color:inherit;border:1px solid var(--border-soft,#2a3350);font:inherit" placeholder="Znělka Večerníčku – Neznámý | https://…">' + esc(lines) + '</textarea>' +
+    var m = modal('🎵 Hudba z cesty', '<p style="font-size:12.5px;color:var(--text-muted,#92a0bc);margin:0 0 8px">Jeden řádek = jedna písnička (max 8). Stačí <b>vložit odkaz z YouTube</b> — název se dotáhne sám. Případně <b>Vlastní název | https://odkaz</b>. Ukáže se na stránce výletu.</p>' +
+      '<textarea id="xmText" rows="8" style="width:100%;padding:10px;border-radius:10px;background:var(--surface-2,#1a2338);color:inherit;border:1px solid var(--border-soft,#2a3350);font:inherit" placeholder="https://youtu.be/…  (název se doplní sám)">' + esc(lines) + '</textarea>' +
       '<div style="display:flex;gap:8px;margin-top:10px;justify-content:flex-end"><button class="btn" id="xmNo">Zrušit</button><button class="btn btn-blue" id="xmOk">💾 Uložit</button></div>');
     $('xmNo').onclick = function () { m.remove(); };
     $('xmOk').onclick = async function () {
-      var music = $('xmText').value.split('\n').map(function (l) { l = l.trim(); if (!l) return null; var i = l.indexOf('|'); var t = (i < 0 ? l : l.slice(0, i)).trim(), u = i < 0 ? '' : l.slice(i + 1).trim(); return { t: t, u: u }; }).filter(Boolean).slice(0, 8);
+      var music = $('xmText').value.split('\n').map(function (l) {
+        l = l.trim(); if (!l) return null;
+        if (/^https?:\/\//i.test(l)) return { t: '', u: l };            // jen odkaz → název se dotáhne sám
+        var i = l.indexOf('|'); var t = (i < 0 ? l : l.slice(0, i)).trim(), u = i < 0 ? '' : l.slice(i + 1).trim(); return { t: t, u: u };
+      }).filter(Boolean).slice(0, 8);
+      var missing = 0;
+      for (var k = 0; k < music.length; k++) {
+        var mm = music[k]; if (mm.t) continue;
+        var ym = String(mm.u).match(/(?:youtu\.be\/|[?&]v=|\/embed\/|\/shorts\/)([\w-]{11})/);
+        if (ym) { try { var jj = await api('/api/music/title?id=' + ym[1]); mm.t = jj.title || ''; } catch (e) {} }
+        if (!mm.t) { mm.t = 'Píseň ' + (k + 1); missing++; }
+      }
+      if (missing) toast('U ' + missing + ' odkazů se název nepodařilo načíst — doplň ho ručně: Název | odkaz', 'info');
       try { await api('/api/subsections/update', { id: id, music: music }); toast('Hudba uložena', 'success'); m.remove(); if (typeof loadSubsections === 'function') loadSubsections(); }
       catch (e) { toast('Uložení se nepodařilo: ' + e.message, 'error'); }
     };
