@@ -1522,12 +1522,24 @@
     var b = document.createElement('button'); b.type = 'button'; b.className = 'reader-toggle'; b.id = 'hdrListen'; b.textContent = '🔊 Poslechnout';
     meta.insertBefore(b, meta.querySelector('#readerToggle'));
   }
+  function fetchLabel() {
+    if (state.titleTried || !state.id) return; state.titleTried = true;
+    fetch('/api/music/title?id=' + encodeURIComponent(state.id)).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && (j.label || j.title)) { state.title = j.label || j.title; paint(); } }).catch(function () {});
+  }
   function hoist() {
+    var h0 = document.getElementById('hdrListen');
+    if (h0 && !state.id) {
+      state.id = h0.getAttribute('data-id'); state.mode = h0.getAttribute('data-mode') || 'audio';
+      var t0 = h0.getAttribute('title'); state.title = (t0 && t0 !== 'Hudba k článku' && t0 !== 'Píseň z YouTube') ? t0 : '';
+      if (!state.title) fetchLabel(); else paint();
+    }
     var y = document.querySelector('.article-body .yt-audio[data-yt]'); if (!y) return;
     if (!document.querySelector('.article-meta')) return;
     ensureHeaderBtn(); var h = document.getElementById('hdrListen');
-    if (!state.id) { state.id = y.getAttribute('data-yt'); state.mode = 'audio'; }
+    if (!state.id) { state.id = y.getAttribute('data-yt'); state.mode = 'audio'; state.title = y.getAttribute('data-title') || ''; }
     h.setAttribute('data-id', state.id);
+    if (!state.title) fetchLabel();
+    paint();
     document.querySelectorAll('.article-body .yt-audio[data-yt]').forEach(function (n) { n.remove(); });
   }
   new MutationObserver(hoist).observe(document.documentElement, { childList: true, subtree: true });

@@ -41,7 +41,7 @@
       for (var k = 0; k < music.length; k++) {
         var mm = music[k]; if (mm.t) continue;
         var ym = String(mm.u).match(/(?:youtu\.be\/|[?&]v=|\/embed\/|\/shorts\/)([\w-]{11})/);
-        if (ym) { try { var jj = await api('/api/music/title?id=' + ym[1]); mm.t = jj.title || ''; } catch (e) {} }
+        if (ym) { try { var jj = await api('/api/music/title?id=' + ym[1]); mm.t = jj.label || jj.title || ''; } catch (e) {} }
         if (!mm.t) { mm.t = 'Píseň ' + (k + 1); missing++; }
       }
       if (missing) toast('U ' + missing + ' odkazů se název nepodařilo načíst — doplň ho ručně: Název | odkaz', 'info');

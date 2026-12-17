@@ -31,7 +31,7 @@
   async function autoTitle(id) {
     var j = await fetchTitle(id);
     if (!cur || cur.id !== id) return;
-    if (j.title) { cur.title = j.title; $('amRes').textContent = '✔ Hudba vybrána — nezapomeň článek uložit.'; }
+    if (j.title) { cur.title = j.label || j.title; $('amRes').textContent = '✔ Hudba vybrána — nezapomeň článek uložit.'; }
     else { cur.title = cur.title === '⏳ Načítám název…' ? '' : cur.title; $('amRes').textContent = '⚠️ Název se nepodařilo načíst' + (j.error ? ' (' + j.error + ')' : '') + ' — přehrávání to nevadí.'; }
     paint();
   }
