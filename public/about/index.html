@@ -318,11 +318,12 @@
     var REDUCE = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     function openLightbox(src) {
-      var overlay = document.getElementById('lightboxOverlay');
-      if (!overlay) return;
-      overlay.innerHTML = '<img src="' + src + '" alt="">';
-      overlay.classList.add('open');
-    }
+    if (window.PhotoViewer) { window.PhotoViewer.open([src], 0); return; }
+    var overlay = document.getElementById('lightboxOverlay');
+    if (!overlay) return;
+    overlay.innerHTML = '<img src="' + src + '" alt="">';
+    overlay.classList.add('open');
+  }
     document.addEventListener('keydown', function(e) {
       if (e.key !== 'Escape') return;
       var overlay = document.getElementById('lightboxOverlay');
@@ -641,5 +642,6 @@
     loadNews();
     loadStats();
   </script>
+<script src="/photo-viewer.js?v=1"></script>
 </body>
 </html>

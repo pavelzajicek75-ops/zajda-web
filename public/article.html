@@ -729,6 +729,15 @@
     var CLOSE_COMMIT_PX = 110;    // od kolika px tažení dolů se to počítá jako "chci zavřít"
     var CLOSE_FADE_RANGE = 260;   // za kolik px tažení dolů je pozadí už úplně průhledné
 
+    /* 🔍 Přibližování: dva prsty (pinch), dvojklepnutí, posun prstem po přiblížení. */
+    var sc = 1, ox = 0, oy = 0, pinching = false, panning = false, d0 = 0, s0 = 1, px0 = 0, py0 = 0, ox0 = 0, oy0 = 0, lastTap = 0, tapMoved = false;
+    function zApply() { img.style.transform = 'translate(' + ox + 'px,' + oy + 'px) scale(' + sc + ')'; }
+    function zClamp() { var mx = Math.max(0, (img.offsetWidth * sc - window.innerWidth) / 2 + 40), my = Math.max(0, (img.offsetHeight * sc - window.innerHeight) / 2 + 40); ox = Math.max(-mx, Math.min(mx, ox)); oy = Math.max(-my, Math.min(my, oy)); }
+    function zReset() { sc = 1; ox = 0; oy = 0; pinching = false; panning = false; }
+    function dist(t) { var a = t[0], b = t[1]; return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); }
+    img.addEventListener('load', function () { zReset(); img.style.transform = ''; });
+    new MutationObserver(function () { if (!overlay.classList.contains('open')) { zReset(); img.style.transform = ''; } }).observe(overlay, { attributes: true, attributeFilter: ['class'] });
+
     var startX = 0, startY = 0, dx = 0, dy = 0;
     var dragging = false, axis = null; // axis: 'x' (mezi fotkami) nebo 'y' (zavření)
 
@@ -741,14 +750,22 @@
     }
 
     img.addEventListener('touchstart', function (e) {
+      if (e.touches.length === 2) {
+        pinching = true; dragging = false; axis = null; panning = false; d0 = dist(e.touches); s0 = sc;
+        img.classList.add('lb-dragging'); overlay.style.background = ''; img.style.opacity = ''; return;
+      }
       if (e.touches.length !== 1) return;
       var t = e.touches[0];
+      if (sc > 1) { panning = true; dragging = false; px0 = t.clientX; py0 = t.clientY; ox0 = ox; oy0 = oy; tapMoved = false; img.classList.add('lb-dragging'); return; }
+      tapMoved = false;
       startX = t.clientX; startY = t.clientY;
       dx = 0; dy = 0; dragging = true; axis = null;
       img.classList.add('lb-dragging');
     }, { passive: true });
 
     img.addEventListener('touchmove', function (e) {
+      if (pinching && e.touches.length === 2) { e.preventDefault(); sc = Math.max(1, Math.min(5, s0 * dist(e.touches) / d0)); zClamp(); zApply(); return; }
+      if (panning && e.touches.length === 1) { e.preventDefault(); var pt = e.touches[0]; if (Math.abs(pt.clientX - px0) + Math.abs(pt.clientY - py0) > 6) tapMoved = true; ox = ox0 + (pt.clientX - px0); oy = oy0 + (pt.clientY - py0); zClamp(); zApply(); return; }
       if (!dragging || e.touches.length !== 1) return;
       var t = e.touches[0];
       dx = t.clientX - startX;
@@ -808,8 +825,31 @@
       reset();
     }
 
-    img.addEventListener('touchend', finishDrag);
-    img.addEventListener('touchcancel', reset);
+    function zEnd(e) {
+      if (pinching) {
+        if (e.touches.length < 2) { pinching = false; img.classList.remove('lb-dragging'); if (sc < 1.08) { zReset(); img.style.transform = ''; } else { zClamp(); zApply(); } }
+        return true;
+      }
+      if (panning) {
+        panning = false; img.classList.remove('lb-dragging');
+        var now = Date.now();
+        if (!tapMoved && now - lastTap < 320) { zReset(); img.style.transform = ''; lastTap = 0; } else lastTap = now;   // dvojklepnutí = zpět na celou fotku
+        return true;
+      }
+      return false;
+    }
+    img.addEventListener('touchend', function (e) {
+      if (zEnd(e)) return;
+      // dvojklepnutí na neposunutou fotku = přiblížit 2,5×
+      var moved = Math.abs(dx) > 8 || Math.abs(dy) > 8;
+      if (!moved && e.changedTouches && e.changedTouches.length === 1 && e.touches.length === 0) {
+        var now = Date.now();
+        if (now - lastTap < 320) { lastTap = 0; img.classList.remove('lb-dragging'); dragging = false; sc = 2.5; ox = 0; oy = 0; zApply(); e.preventDefault(); return; }
+        lastTap = now;
+      }
+      finishDrag();
+    });
+    img.addEventListener('touchcancel', function () { pinching = false; panning = false; reset(); });
   }
 
   function getArticleId() {

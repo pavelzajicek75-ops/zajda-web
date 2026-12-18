@@ -954,6 +954,7 @@
   document.getElementById('footerYear').textContent = new Date().getFullYear();
 
   function openLightbox(src) {
+    if (window.PhotoViewer) { window.PhotoViewer.open([src], 0); return; }
     var overlay = document.getElementById('lightboxOverlay');
     if (!overlay) return;
     overlay.innerHTML = '<img src="' + src + '" alt="">';
@@ -2334,5 +2335,6 @@
 </script>
 <script src="/dnes-pred-rokem.js?v=1" defer></script>
 <script src="/pisnicka-dne.js?v=1" defer></script>
+<script src="/photo-viewer.js?v=1"></script>
 </body>
 </html>

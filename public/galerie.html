@@ -142,7 +142,10 @@
       document.getElementById('lbImg').src = flat[cur].url;
       document.getElementById('lbCap').textContent = flat[cur].cap + '  (' + (cur + 1) + '/' + flat.length + ')';
     }
-    function openLb(i) { lb.classList.add('open'); document.body.style.overflow = 'hidden'; show(i); document.getElementById('lbClose').focus(); }
+    function openLb(i) {
+      if (window.PhotoViewer && flat.length) { PhotoViewer.open(flat.map(function (x) { return x.url; }), Math.max(0, Math.min(i, flat.length - 1))); return; }
+      lb.classList.add('open'); document.body.style.overflow = 'hidden'; show(i); document.getElementById('lbClose').focus();
+    }
     function closeLb() { lb.classList.remove('open'); document.body.style.overflow = ''; document.getElementById('lbImg').src = ''; }
     document.getElementById('lbClose').onclick = closeLb;
     document.getElementById('lbPrev').onclick = function () { show(cur - 1); };
@@ -160,5 +163,6 @@
     renderAlbums();
   });
   </script>
+<script src="/photo-viewer.js?v=1"></script>
 </body>
 </html>
