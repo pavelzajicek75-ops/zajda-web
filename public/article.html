@@ -85,6 +85,12 @@
     @media (max-width: 700px) { .article-hero { max-height: 260px; border-radius: 12px; } }
 
     .article-header { text-align: center; margin-bottom: 32px; }
+    /* barva hlavičky podle sekce (jen když článek nemá titulní fotku) */
+    .article-header.tint { padding: 22px 18px; border-radius: 16px; border: 1px solid var(--tint-b); background: linear-gradient(120deg, var(--tint-a), transparent 85%); }
+    .tint-travel { --tint-a: rgba(255,122,69,.18); --tint-b: rgba(255,122,69,.35); }
+    .tint-photo { --tint-a: rgba(236,177,60,.17); --tint-b: rgba(236,177,60,.35); }
+    .tint-projects { --tint-a: rgba(63,208,143,.16); --tint-b: rgba(63,208,143,.33); }
+    .tint-about { --tint-a: rgba(90,130,255,.18); --tint-b: rgba(90,130,255,.35); }
     .article-title {
       font-family: 'Space Grotesk', sans-serif; font-size: clamp(26px, 4vw, 42px); font-weight: 700;
       color: var(--parchment); text-shadow: 0 0 30px rgba(255,122,69,0.3); line-height: 1.3; margin-bottom: 12px;
@@ -545,7 +551,7 @@
       <div>Načítání článku…</div>
     </div>
   </div>
-  <script src="/shared.js?v=20261040"></script>
+  <script src="/shared.js?v=20261221"></script>
   <script src="/motion.js?v=1" defer></script>
   <script src="/photo-stops.js?v=1"></script>
   <script src="/comments.js?v=1"></script>
@@ -1322,7 +1328,7 @@
     injectArticleJsonLd(article, title, description);
 
     var html = '';
-    var headerHtml = '<div class="article-header">' +
+    var headerHtml = '<div class="article-header' + (!article.coverUrl && /^(travel|photo|projects|about)$/.test(String(article.sectionId)) ? ' tint tint-' + article.sectionId : '') + '">' +
       '<h1 class="article-title">' + escapeHtml(title) + '</h1>' +
       '<div class="article-meta">' +
       (sectionName ? '<span class="meta-badge">' + escapeHtml(sectionName) + '</span>' : '') +

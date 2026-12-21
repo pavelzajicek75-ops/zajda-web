@@ -89,6 +89,36 @@ function initStarfield(count) {
     frag.appendChild(s);
   }
   starsBox.appendChild(frag);
+  try { initShootingStar(); } catch (e) { /* ozdoba — nikdy nesmí rozbít stránku */ }
+}
+
+/* === PADAJÍCÍ HVĚZDA ===
+   Jednou za 1–3 minuty přeletí přes pozadí jedna hvězda (první nejdřív po ~25 s).
+   Nic nezachytává (pointer-events:none), nehraje se při „omezit pohyb“, na skryté kartě ani ve čtecím režimu. */
+function initShootingStar() {
+  if (window._shootStar) return; window._shootStar = true;
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!Element.prototype.animate) return;
+  function fire() {
+    try {
+      if (!document.hidden && !document.body.classList.contains('reading-mode')) {
+        var w = window.innerWidth, h = window.innerHeight;
+        var el = document.createElement('div');
+        var x = Math.random() * w * 0.6 + w * 0.2, y = Math.random() * h * 0.35 + 20, len = 110 + Math.random() * 60;
+        el.style.cssText = 'position:fixed;z-index:0;pointer-events:none;left:' + x + 'px;top:' + y + 'px;width:' + len + 'px;height:2px;border-radius:2px;background:linear-gradient(90deg,rgba(255,255,255,0),#fff);filter:drop-shadow(0 0 5px #fff);opacity:0;transform-origin:100% 50%;transform:rotate(28deg)';
+        document.body.appendChild(el);
+        var dx = 260 + Math.random() * 140, dy = dx * 0.53;
+        var a = el.animate([
+          { opacity: 0, transform: 'translate(0,0) rotate(28deg)' },
+          { opacity: 1, offset: 0.15 },
+          { opacity: 0, transform: 'translate(' + dx + 'px,' + dy + 'px) rotate(28deg)' }
+        ], { duration: 1100, easing: 'ease-in' });
+        a.onfinish = a.oncancel = function () { if (el.parentNode) el.parentNode.removeChild(el); };
+      }
+    } catch (e) {}
+    setTimeout(fire, 60000 + Math.random() * 120000);
+  }
+  setTimeout(fire, 25000);
 }
 
 /* === KURZOROVÁ PARALAXA HVĚZD ===
