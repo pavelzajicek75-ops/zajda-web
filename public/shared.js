@@ -267,7 +267,7 @@ function spawnQuote(q) {
   el.innerHTML =
     '<span class="comet-tail"></span>' +
     '<span class="qs-star" aria-hidden="true"></span>' +
-    '<div class="quote-inner" style="font-size:' + sz + 'px"><span class="quote-text"></span>' +
+    '<div class="quote-inner" style="font-size:' + sz + 'px"><span class="quote-grip" title="Přetáhni za bod — citát se zastaví a dá se přečíst celý" aria-hidden="true"></span><span class="quote-text"></span>' +
     '<span class="quote-author"></span></div>';
 
   document.body.appendChild(el);
@@ -295,6 +295,45 @@ function spawnQuote(q) {
     el.classList.add('hover-active');
     el.__rel = setTimeout(function () { __releaseQuote(el); }, 4000);   // po chvíli plynule odpluje dál
   });
+
+  /* === POSUN CITÁTU ZA SVÍTÍCÍ BOD ===
+     Podržením bodu se citát zastaví a jde přetáhnout tak, aby byl celý na obrazovce. Po puštění zůstane
+     ještě ~5 s rozsvícený (čas na dočtení), pak se ztlumí a plyne dál. Vše v try/catch — ozdoba nic nerozbije. */
+  try {
+    var grip = el.querySelector('.quote-grip');
+    if (grip && window.PointerEvent) {
+      var dragging = false, gx = 0, gy = 0, bl = 0, bt = 0;
+      grip.addEventListener('click', function (e) { e.stopPropagation(); });
+      grip.addEventListener('pointerdown', function (e) {
+        if (e.button) return;
+        e.preventDefault(); e.stopPropagation();
+        dragging = true; try { grip.setPointerCapture(e.pointerId); } catch (e2) {}
+        gx = e.clientX; gy = e.clientY; bl = parseFloat(el.style.left) || 0; bt = parseFloat(el.style.top) || 0;
+        clearTimeout(el.__rel); clearTimeout(el.__hold);
+        el._holdUntil = Infinity;
+        el.classList.remove('seen'); el.classList.add('hover-active', 'dragging');
+      });
+      grip.addEventListener('pointermove', function (e) {
+        if (!dragging) return;
+        el.style.left = (bl + e.clientX - gx) + 'px';
+        el.style.top = (bt + e.clientY - gy) + 'px';
+        // drž citát celý na obrazovce
+        var r = el.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight, fx = 0, fy = 0;
+        var mx = 8 + r.width * 0.16, my = 8 + r.height * 0.16;      // rozsvícený citát je ~1,3× větší, nechej mu místo
+        if (r.left < mx) fx = mx - r.left; else if (r.right > W - mx) fx = (W - mx) - r.right;
+        if (r.top < my) fy = my - r.top; else if (r.bottom > H - my) fy = (H - my) - r.bottom;
+        if (fx) { el.style.left = ((parseFloat(el.style.left) || 0) + fx) + 'px'; bl += fx; }
+        if (fy) { el.style.top = ((parseFloat(el.style.top) || 0) + fy) + 'px'; bt += fy; }
+      });
+      var endDrag = function () {
+        if (!dragging) return; dragging = false;
+        el._holdUntil = Date.now() + 5000;                       // ~5 s na dočtení
+        el.__hold = setTimeout(function () { el._holdUntil = 0; el.classList.remove('dragging'); __releaseQuote(el); }, 5000);
+      };
+      grip.addEventListener('pointerup', endDrag);
+      grip.addEventListener('pointercancel', endDrag);
+    }
+  } catch (eg) { /* tiše */ }
 
   var textEl = el.querySelector('.quote-text');
   textEl.__full = q.text || '';
@@ -325,6 +364,7 @@ function spawnQuote(q) {
    (a po chvíli zase odjedou dál), na dotykových zařízeních po klepnutí. */
 /* Citát, který už byl rozsvícený, se po „odjetí“ nesbalí skokem — zůstane rozbalený, jen ztlumený, a plynule doplave pryč. */
 function __releaseQuote(el) {
+  if (el._holdUntil && Date.now() < el._holdUntil) return;   // právě přesunutý citát se drží rozsvícený
   if (el.classList.contains('hover-active')) { el.classList.remove('hover-active'); el.classList.add('seen'); }
 }
 
