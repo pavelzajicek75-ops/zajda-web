@@ -72,6 +72,7 @@
         '<option value="">— Propojit s článkem (nepovinné) —</option>' +
         '</select>' +
         '</div>' +
+        '<div class="form-row"><div id="tlMusicBox" style="flex:1"></div></div>' +
         '<div class="form-row" style="align-items:flex-start;flex-wrap:wrap;gap:0.6rem">' +
         '<label style="min-width:110px;padding-top:6px">Fotky (max 3)</label>' +
         '<div style="flex:1;min-width:200px">' +
@@ -280,7 +281,8 @@
       title: title,
       text: $('tlText') ? $('tlText').value.trim() : '',
       photos: tlPhotos.slice(0, 3),
-      linkedArticleId: $('tlLinkedArticle') ? ($('tlLinkedArticle').value || null) : null
+      linkedArticleId: $('tlLinkedArticle') ? ($('tlLinkedArticle').value || null) : null,
+      music: window.TlMusic ? window.TlMusic.get() : null
     };
     try {
       var r = await fetch('/api/timeline/create', {
@@ -308,6 +310,7 @@
     if ($('tlTitle')) $('tlTitle').value = m.title || '';
     if ($('tlText')) $('tlText').value = m.text || '';
     if ($('tlLinkedArticle')) $('tlLinkedArticle').value = m.linkedArticleId || '';
+    if (window.TlMusic) window.TlMusic.set(m.music);
     tlPhotos = (m.photos && m.photos.length) ? m.photos.slice(0, 3) : (m.photoUrl ? [m.photoUrl] : []);
     renderTlPhotosPreview();
     editingId = id;
@@ -328,7 +331,8 @@
       title: $('tlTitle') ? $('tlTitle').value.trim() : '',
       text: $('tlText') ? $('tlText').value.trim() : '',
       photos: tlPhotos.slice(0, 3),
-      linkedArticleId: $('tlLinkedArticle') ? ($('tlLinkedArticle').value || null) : null
+      linkedArticleId: $('tlLinkedArticle') ? ($('tlLinkedArticle').value || null) : null,
+      music: window.TlMusic ? window.TlMusic.get() : null
     };
     if (!payload.title || !payload.date) {
       if (typeof showToast === 'function') showToast('Vyplň aspoň datum a název.', 'info');
@@ -369,6 +373,7 @@
     if ($('tlTitle')) $('tlTitle').value = '';
     if ($('tlText')) $('tlText').value = '';
     if ($('tlLinkedArticle')) $('tlLinkedArticle').value = '';
+    if (window.TlMusic) window.TlMusic.set(null);
     tlPhotos = [];
     camQueue = [];
     renderTlPhotosPreview();

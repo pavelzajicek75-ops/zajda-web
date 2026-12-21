@@ -59,6 +59,44 @@
     }
   };
 
+  /* === 🎵 PÍSNIČKA K MILNÍKU ===
+     Jedna písnička hraje v jednu chvíli. „Jen zvuk“ = skrytý přehrávač YouTube, „s videem“ = přehrávač přímo v kartě.
+     Spolehlivost: vše v try/catch, bez písničky se nic nezobrazí. */
+  var tlStyle = document.createElement('style');
+  tlStyle.textContent = '.tl-music{margin:.8rem 0 .2rem}.tl-music-btn{display:flex;align-items:center;gap:.7rem;width:100%;text-align:left;cursor:pointer;font:inherit;color:inherit;padding:.5rem .75rem;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15)}' +
+    '.tl-music-btn small{display:block;opacity:.7;font-size:.72rem}.tl-music-btn strong{font-weight:600;font-size:.88rem}.tl-music-ic{font-size:1.1rem;flex:none;width:1.4rem;text-align:center}' +
+    '.tl-music-note{font-size:.8rem;opacity:.75;margin:.35rem .2rem 0;font-style:italic}.tl-music-video iframe{display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:10px;margin-top:.6rem}';
+  document.head.appendChild(tlStyle);
+  var tlPlaying = null; // { box, frame, playing }
+  function tlPost(fr, f) { try { if (fr && fr.contentWindow) fr.contentWindow.postMessage(JSON.stringify({ event: 'command', func: f, args: [] }), '*'); } catch (e) {} }
+  function tlStop(cur) {
+    if (!cur) return;
+    try { if (cur.frame && cur.frame.parentNode) cur.frame.parentNode.removeChild(cur.frame); } catch (e) {}
+    var ic = cur.box.querySelector('.tl-music-ic'); if (ic) ic.textContent = '▶';
+    cur.box.removeAttribute('data-on');
+  }
+  function bindMusic(track) {
+    if (track._musicBound) return; track._musicBound = true;
+    track.addEventListener('click', function (e) {
+      try {
+        var btn = e.target.closest && e.target.closest('.tl-music-btn'); if (!btn) return;
+        var box = btn.closest('.tl-music'); var ic = box.querySelector('.tl-music-ic');
+        if (tlPlaying && tlPlaying.box === box) {                      // stejná karta: pauza / pokračování
+          tlPlaying.playing = !tlPlaying.playing; tlPost(tlPlaying.frame, tlPlaying.playing ? 'playVideo' : 'pauseVideo');
+          ic.textContent = tlPlaying.playing ? '⏸' : '▶'; return;
+        }
+        if (tlPlaying) { tlStop(tlPlaying); tlPlaying = null; }        // jiná karta: původní skončí
+        var id = box.getAttribute('data-mid'), video = box.getAttribute('data-mode') === 'video';
+        var fr = document.createElement('iframe'); fr.title = box.getAttribute('data-mt') || 'Písnička'; fr.allow = 'autoplay; encrypted-media; picture-in-picture'; fr.referrerPolicy = 'strict-origin-when-cross-origin';
+        if (video) { fr.allowFullscreen = true; box.querySelector('.tl-music-video').appendChild(fr); }
+        else { fr.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;border:0;left:0;top:0'; document.body.appendChild(fr); }
+        fr.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id) + '?autoplay=1&playsinline=1&enablejsapi=1&rel=0';
+        tlPlaying = { box: box, frame: fr, playing: true }; ic.textContent = '⏸'; box.setAttribute('data-on', '1');
+        try { navigator.sendBeacon('/api/music/play', new Blob([JSON.stringify({ id: id, title: box.getAttribute('data-mt') || '' })], { type: 'application/json' })); } catch (e2) {}
+      } catch (err) { /* tiše */ }
+    });
+  }
+
   async function render(opts) {
     var options = opts || {};
     var track = document.getElementById(options.trackId);
@@ -101,6 +139,12 @@
         var linkedHtml = m.linkedArticleId
           ? '<a class="timeline-linked-article" href="/article?id=' + encodeURIComponent(m.linkedArticleId) + '">O týhle cestě víc píšu tady →</a>'
           : '';
+        var musicHtml = '';
+        if (m.music && /^[\w-]{11}$/.test(m.music.id || '')) {
+          musicHtml = '<div class="tl-music" data-mid="' + escapeHtml(m.music.id) + '" data-mode="' + (m.music.mode === 'audio' ? 'audio' : 'video') + '" data-mt="' + escapeHtml(m.music.title || '') + '">' +
+            '<button type="button" class="tl-music-btn"><span class="tl-music-ic">▶</span><span><small>' + (m.music.mode === 'audio' ? '🎵 Poslechnout' : '🎬 Přehrát') + '</small><strong>' + escapeHtml(m.music.title || 'Píseň z YouTube') + '</strong></span></button>' +
+            (m.music.note ? '<div class="tl-music-note">♪ ' + escapeHtml(m.music.note) + '</div>' : '') + '<div class="tl-music-video"></div></div>';
+        }
         var shareUrl = window.location.origin + SHARE_BASE_PATH + '?m=' + encodeURIComponent(m.id) + '#milestone-' + encodeURIComponent(m.id);
         var shareText = mTitle + ' — Moje diagnóza, můj vesmír';
         var shareAttrs = ' data-share-text="' + escapeHtml(shareText) + '" data-share-url="' + escapeHtml(shareUrl) + '"';
@@ -113,7 +157,7 @@
         return '<div class="timeline-item" id="milestone-' + escapeHtml(String(m.id)) + '"><div class="timeline-dot"></div><div class="timeline-card">' +
           (dateStr ? '<span class="timeline-date">' + escapeHtml(dateStr) + '</span>' : '') +
           '<h3>' + escapeHtml(mTitle) + '</h3>' +
-          photoHtml + textHtml + linkedHtml + shareHtml +
+          photoHtml + textHtml + musicHtml + linkedHtml + shareHtml +
           '</div></div>';
       }).join('');
 
@@ -129,6 +173,8 @@
           if (b.classList.contains('milestone-copy')) window.copyMilestoneLink(b, u); else window.shareMilestone(t, u, b);
         });
       }
+
+      bindMusic(track);
 
       track.querySelectorAll('img').forEach(function (img) {
         img.addEventListener('click', function () {

@@ -4,6 +4,7 @@
 // ať nejsou milníky a články ve stejném seznamu smíchané.
 import { requireAdmin, json } from '../_auth-utils.js';
 import { invalidateIndex } from '../_kv-index.js';
+import { cleanMusic } from '../_music.js';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -30,6 +31,7 @@ export async function onRequestPost(context) {
     // ★ NOVÉ: nepovinné propojení s článkem — na webu se pak u milníku
     // objeví odkaz "O týhle cestě víc píšu tady →".
     linkedArticleId: body.linkedArticleId || null,
+    music: cleanMusic(body.music),
     created: Date.now()
   };
   await env.ARTICLES.put(`timeline:${id}`, JSON.stringify(milestone));
