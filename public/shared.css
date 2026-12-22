@@ -571,7 +571,13 @@ body.quotes-passthrough .quote-star.hover-active { animation-play-state: paused 
 @keyframes drift { from { transform: translate(var(--sx), var(--sy)); opacity: 0; } 10% { opacity: .95; } 90% { opacity: .95; } to { transform: translate(var(--ex), var(--ey)); opacity: 0; } }
 
 /* Uchopitelný bod citátu (neviditelné kolečko přes svítící hvězdu) — jde za něj citát přetáhnout */
-.quote-grip { position: absolute; left: -8px; top: calc(.5em - 10px); width: 32px; height: 32px; border-radius: 50%; cursor: grab; touch-action: none; pointer-events: auto; z-index: 2; }
+.quote-grip { position: absolute; left: -14px; top: calc(.5em - 16px); width: 44px; height: 44px; border-radius: 50%; cursor: grab; touch-action: none; pointer-events: auto; z-index: 2; }
 .quote-star.dragging .quote-grip { cursor: grabbing; }
 .quote-star.dragging { animation-play-state: paused !important; z-index: 40; }
 .quote-star.dragging .quote-inner::before { box-shadow: 0 0 12px 5px var(--quote-deep), 0 0 34px 12px rgba(226,120,255,.75); }
+
+/* Rozsvícený citát jde chytit kdekoli (a kliky pod ním se v tu chvíli nespouštějí); běžící citát propouští myš i prst */
+.quote-star { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.quote-star.hover-active .quote-inner, .quote-star.dragging .quote-inner { pointer-events: auto; cursor: grab; touch-action: none; }
+.quote-star.dragging .quote-inner { cursor: grabbing; }
+body.quote-dragging, body.quote-dragging * { -webkit-user-select: none !important; user-select: none !important; cursor: grabbing !important; }

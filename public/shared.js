@@ -300,13 +300,19 @@ function spawnQuote(q) {
      Podržením bodu se citát zastaví a jde přetáhnout tak, aby byl celý na obrazovce. Po puštění zůstane
      ještě ~5 s rozsvícený (čas na dočtení), pak se ztlumí a plyne dál. Vše v try/catch — ozdoba nic nerozbije. */
   try {
-    var grip = el.querySelector('.quote-grip');
-    if (grip && window.PointerEvent) {
+    var grip = el.querySelector('.quote-inner');   // uchopitelný je bod, a když je citát rozsvícený, i celý text
+    var dot = el.querySelector('.quote-grip');
+    if (grip && dot && window.PointerEvent) {
       var dragging = false, gx = 0, gy = 0, bl = 0, bt = 0;
-      grip.addEventListener('click', function (e) { e.stopPropagation(); });
+      var swallowClick = false;
+      grip.addEventListener('click', function (e) { if (swallowClick || e.target === dot) { swallowClick = false; e.stopPropagation(); e.preventDefault(); } });
+      grip.addEventListener('dragstart', function (e) { e.preventDefault(); });
       grip.addEventListener('pointerdown', function (e) {
         if (e.button) return;
-        e.preventDefault(); e.stopPropagation();
+        if (e.target !== dot && !el.classList.contains('hover-active') && !dragging) return;   // nerozsvícený text propouští kliky pod sebe
+        e.preventDefault(); e.stopPropagation(); swallowClick = true;
+        document.body.classList.add('quote-dragging');
+        var sel = window.getSelection && window.getSelection(); if (sel && sel.removeAllRanges) sel.removeAllRanges();
         dragging = true; try { grip.setPointerCapture(e.pointerId); } catch (e2) {}
         gx = e.clientX; gy = e.clientY; bl = parseFloat(el.style.left) || 0; bt = parseFloat(el.style.top) || 0;
         clearTimeout(el.__rel); clearTimeout(el.__hold);
@@ -327,6 +333,8 @@ function spawnQuote(q) {
       });
       var endDrag = function () {
         if (!dragging) return; dragging = false;
+        document.body.classList.remove('quote-dragging');
+        setTimeout(function () { swallowClick = false; }, 50);
         el._holdUntil = Date.now() + 5000;                       // ~5 s na dočtení
         el.__hold = setTimeout(function () { el._holdUntil = 0; el.classList.remove('dragging'); __releaseQuote(el); }, 5000);
       };
