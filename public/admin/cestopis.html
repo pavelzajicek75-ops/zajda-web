@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0b0b1a">
+  <title>Cestopis dne — Zajda</title>
+  <style>
+    :root { --bg:#0b0b1a; --panel:#15162b; --line:#2a2c4d; --ink:#f3f0ff; --mute:#9aa3c0; --ember:#ff7a45; --ok:#86efac; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif; padding: 16px 16px 60px; }
+    main { max-width: 720px; margin: 0 auto; }
+    h1 { font-size: 22px; margin: 4px 0 2px; } .sub { color: var(--mute); font-size: 14px; margin: 0 0 14px; }
+    label { display: block; font-weight: 600; font-size: 13px; margin: 12px 0 5px; color: var(--mute); }
+    input, select, textarea { width: 100%; padding: 11px; font: inherit; font-size: 15px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+    textarea { min-height: 70px; resize: vertical; }
+    button { font: 700 15px system-ui, sans-serif; min-height: 44px; padding: 8px 16px; border-radius: 12px; border: 0; cursor: pointer; color: #0b0b1a; background: var(--ember); }
+    button.sec { background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
+    button.sm { min-height: 34px; padding: 4px 10px; font-size: 14px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .days { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .days button { min-height: 36px; padding: 4px 12px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
+    .days button.on { background: var(--ember); color: #0b0b1a; border-color: var(--ember); }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-top: 12px; }
+    .card.off { opacity: .45; }
+    .card .top { display: grid; grid-template-columns: 128px 1fr; gap: 8px; }
+    .card .tools { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
+    .card .wx { color: var(--mute); font-size: 13px; }
+    .ph { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .ph div { position: relative; } .ph img { width: 78px; height: 78px; object-fit: cover; border-radius: 9px; border: 1px solid var(--line); display: block; }
+    .ph b { position: absolute; top: -6px; right: -6px; background: #f87171; color: #fff; border-radius: 50%; width: 22px; height: 22px; text-align: center; line-height: 22px; font-size: 13px; cursor: pointer; }
+    .build { margin-top: 22px; padding: 14px; border: 1px dashed var(--ember); border-radius: 14px; }
+    .styles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
+    .styles label { margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); font-size: 14px; cursor: pointer; }
+    .styles label small { display: block; color: var(--mute); font-weight: 400; margin-top: 2px; }
+    .styles input { width: auto; margin-right: 6px; }
+    .msg { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); display: none; }
+    .msg.ok { display: block; border-color: var(--ok); } .msg.err { display: block; border-color: #f87171; color: #fecaca; } .msg.info { display: block; }
+    .msg a, .msg button { margin: 6px 8px 0 0; display: inline-block; }
+    a { color: var(--ember); }
+    @media (max-width: 480px) { .styles { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>🧳 Cestopis dne</h1>
+  <p class="sub">Přes den sbíráš v <a href="rychly-zapis.html">⚡ Rychlém zápisu</a> (zaškrtnuté „Sbírat do cestopisu dne"). Tady večer záznamy upravíš a jedním tlačítkem z nich sestavíš článek.</p>
+
+  <div class="row">
+    <div><label for="sec">Sekce</label><select id="sec"></select></div>
+    <div><label for="sub">Výlet</label><select id="sub"><option value="">(bez výletu)</option></select></div>
+  </div>
+  <label for="date">Den</label>
+  <input type="date" id="date">
+  <div class="days" id="days"></div>
+
+  <div id="cards"></div>
+
+  <div class="build" id="build" style="display:none">
+    <b>✨ Sestavit cestopis</b>
+    <label for="title">Název článku</label>
+    <input id="title" placeholder="Např. Den 3: Ze Splitu do Trogiru">
+    <label>Styl</label>
+    <div class="styles">
+      <label><input type="radio" name="st" value="vypraveni" checked>Vyprávění<small>text s fotkami mezi odstavci</small></label>
+      <label><input type="radio" name="st" value="foto">Fotoreportáž<small>hodně fotek, krátké popisky</small></label>
+      <label><input type="radio" name="st" value="denik">Deník s časy<small>osa s časy a počasím</small></label>
+    </div>
+    <button type="button" id="buildBtn" style="margin-top:14px;width:100%">✨ Sestavit cestopis</button>
+  </div>
+  <div class="msg" id="msg"></div>
+  <p class="sub" style="margin-top:22px"><a href="/admin/index.html">← Zpět do administrace</a></p>
+</main>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var token = ''; try { token = localStorage.getItem('token') || ''; } catch (e) {}
+  if (!token) { location.href = '/admin/login.html'; return; }
+  var items = [], articleId = '';
+  function auth(h) { h = h || {}; h.Authorization = 'Bearer ' + token; return h; }
+  function msg(t, c) { var m = $('msg'); m.className = 'msg ' + (c || 'info'); m.textContent = t; return m; }
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  async function api(path, method, body) {
+    var r = await fetch(path, { method: method || 'GET', headers: auth(body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined });
+    var j = await r.json().catch(function () { return {}; });
+    if (r.status === 401) { location.href = '/admin/login.html'; throw new Error('Přihlášení vypršelo'); }
+    if (!r.ok) throw new Error(j.error || ('Chyba ' + r.status));
+    return j;
+  }
+  function today() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function q() { return 'sub=' + encodeURIComponent($('sub').value) + '&date=' + encodeURIComponent($('date').value); }
+
+  async function loadSecs() {
+    var secs = await api('/api/sections/list');
+    secs.forEach(function (s) { var o = el('option', '', s.name); o.value = s.id; $('sec').appendChild(o); });
+    var pick = secs.filter(function (s) { return s.id === 'travel'; })[0] || secs[0];
+    try { var last = localStorage.getItem('cpSec'); if (last && secs.some(function (s) { return s.id === last; })) pick = { id: last }; } catch (e) {}
+    if (pick) $('sec').value = pick.id;
+    await loadSubs();
+    try { var ls = localStorage.getItem('cpSub'); if (!ls) { var ql = JSON.parse(localStorage.getItem('quickLast') || 'null'); ls = ql && ql.sec === $('sec').value ? ql.sub : ''; } if (ls) $('sub').value = ls; } catch (e) {}
+    await loadDays();
+  }
+  async function loadSubs() {
+    $('sub').innerHTML = '<option value="">(bez výletu)</option>';
+    if (!$('sec').value) return;
+    var subs = await api('/api/subsections/by-section?sectionId=' + encodeURIComponent($('sec').value));
+    (subs || []).forEach(function (s) { var o = el('option', '', '🧭 ' + s.name); o.value = s.id; $('sub').appendChild(o); });
+  }
+  async function loadDays() {
+    try { localStorage.setItem('cpSec', $('sec').value); localStorage.setItem('cpSub', $('sub').value); } catch (e) {}
+    var d = await api('/api/trip/inbox?days=1&sub=' + encodeURIComponent($('sub').value));
+    var box = $('days'); box.textContent = '';
+    (d.days || []).forEach(function (x) {
+      var p = x.date.split('-'), b = el('button', x.date === $('date').value ? 'on' : '', (+p[2]) + '. ' + (+p[1]) + '. · ' + x.count + (x.articleId ? ' ✓' : ''));
+      b.type = 'button'; b.onclick = function () { $('date').value = x.date; Array.prototype.forEach.call(box.children, function (c) { c.classList.toggle('on', c === b); }); loadDay(); }; box.appendChild(b);
+    });
+    await loadDay();
+  }
+
+  async function loadDay() {
+    var d = await api('/api/trip/inbox?' + q());
+    items = d.items || []; articleId = d.articleId || ''; draw();
+  }
+  async function save(it, patch) {
+    try { var r = await api('/api/trip/inbox', 'PUT', { sub: $('sub').value, date: $('date').value, id: it.id, patch: patch }); items = r.items; } catch (e) { msg('❌ ' + e.message, 'err'); }
+  }
+  async function move(i, dir) {
+    var j = i + dir; if (j < 0 || j >= items.length) return;
+    var t = items[i]; items[i] = items[j]; items[j] = t;
+    try { var r = await api('/api/trip/inbox', 'PUT', { sub: $('sub').value, date: $('date').value, order: items.map(function (x) { return x.id; }) }); items = r.items; } catch (e) { msg('❌ ' + e.message, 'err'); }
+    draw();
+  }
+  function draw() {
+    var box = $('cards'); box.textContent = '';
+    if (!items.length) { box.appendChild(el('p', 'sub', 'Pro tenhle den zatím nic není. Sbírej v Rychlém zápisu se zaškrtnutým „🧳 Sbírat do cestopisu dne".')); }
+    items.forEach(function (it, i) {
+      var c = el('div', 'card' + (it.x ? ' off' : ''));
+      var top = el('div', 'top');
+      var tm = el('input'); tm.type = 'time'; tm.value = it.time || ''; tm.onchange = function () { save(it, { time: tm.value }); };
+      var pl = el('input'); pl.placeholder = 'Místo'; pl.value = it.place || ''; pl.onchange = function () { save(it, { place: pl.value }); };
+      top.appendChild(tm); top.appendChild(pl); c.appendChild(top);
+      var nt = el('textarea'); nt.placeholder = 'Text'; nt.style.marginTop = '8px'; nt.value = it.note || ''; nt.onchange = function () { save(it, { note: nt.value }); }; c.appendChild(nt);
+      if ((it.photos || []).length) {
+        var ph = el('div', 'ph');
+        it.photos.forEach(function (u, k) {
+          var w = el('div'), im = el('img'); im.src = u; im.loading = 'lazy'; w.appendChild(im);
+          var x = el('b', '', '×'); x.title = 'Odebrat fotku'; x.onclick = async function () { var np = it.photos.filter(function (_, n) { return n !== k; }); await save(it, { photos: np }); it.photos = np; draw(); };
+          w.appendChild(x); ph.appendChild(w);
+        });
+        c.appendChild(ph);
+      }
+      var tl = el('div', 'tools');
+      var up = el('button', 'sec sm', '↑'); up.type = 'button'; up.onclick = function () { move(i, -1); };
+      var dn = el('button', 'sec sm', '↓'); dn.type = 'button'; dn.onclick = function () { move(i, 1); };
+      var ex = el('button', 'sec sm', it.x ? '↩ Vrátit' : '🚫 Nepoužít'); ex.type = 'button'; ex.onclick = async function () { await save(it, { x: !it.x }); it.x = !it.x; draw(); };
+      var rm = el('button', 'sec sm', '🗑'); rm.type = 'button'; rm.onclick = async function () { if (!confirm('Smazat záznam?')) return; try { var r = await api('/api/trip/inbox?' + q() + '&id=' + it.id, 'DELETE'); items = r.items; draw(); } catch (e) { msg('❌ ' + e.message, 'err'); } };
+      tl.appendChild(up); tl.appendChild(dn); tl.appendChild(ex); tl.appendChild(rm);
+      if (it.wx) tl.appendChild(el('span', 'wx', it.wx));
+      if (it.lat != null) tl.appendChild(el('span', 'wx', '📍 poloha je'));
+      c.appendChild(tl); box.appendChild(c);
+    });
+    $('build').style.display = items.length ? 'block' : 'none';
+    if (articleId) showResult(articleId, false);
+  }
+  function showResult(id, fresh) {
+    var m = msg(fresh ? '✅ Cestopis je sestavený jako koncept (veřejně zatím není).' : 'Z tohoto dne už je sestavený článek (koncept, nebo zveřejněný).', 'ok');
+    var ed = el('a', '', '✏️ Doladit v editoru'); ed.href = '/admin/index.html#edit=' + encodeURIComponent(id); m.appendChild(document.createElement('br')); m.appendChild(ed);
+    var pb = el('button', 'sm', '🌍 Zveřejnit'); pb.type = 'button';
+    pb.onclick = async function () { if (!confirm('Zveřejnit článek na webu?')) return; try { await api('/api/articles/update', 'PUT', { id: id, published: true }); msg('✅ Zveřejněno na webu.', 'ok'); } catch (e) { msg('❌ ' + e.message, 'err'); } };
+    var rb = el('button', 'sec sm', '🔁 Sestavit znovu (přepíše článek)'); rb.type = 'button'; rb.onclick = function () { build(true); };
+    m.appendChild(document.createElement('br')); m.appendChild(pb); m.appendChild(rb);
+  }
+  async function build(rebuild) {
+    if (rebuild && !confirm('Přepsat obsah už sestaveného článku? Ruční úpravy v něm se ztratí (stará verze zůstane v historii).')) return;
+    $('buildBtn').disabled = true; msg('⏳ Sestavuju…', 'info');
+    try {
+      var st = document.querySelector('input[name=st]:checked').value;
+      var r = await api('/api/trip/build', 'POST', { sub: $('sub').value, date: $('date').value, sectionId: $('sec').value, style: st, title: $('title').value.trim(), rebuild: !!rebuild });
+      articleId = r.articleId; showResult(r.articleId, true);
+    } catch (e) { msg('❌ ' + e.message, 'err'); }
+    $('buildBtn').disabled = false;
+  }
+  $('buildBtn').onclick = function () { build(false); };
+  $('sec').onchange = async function () { await loadSubs(); await loadDays(); };
+  $('sub').onchange = loadDays;
+  $('date').onchange = loadDay;
+  $('date').value = today();
+  loadSecs().catch(function (e) { msg('❌ ' + e.message, 'err'); });
+})();
+</script>
+</body>
+</html>

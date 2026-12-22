@@ -144,6 +144,11 @@ window.VyPlaylist = (function () {
     .vy-music a { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
     .vy-desc { max-width: 640px; margin: 12px auto 0; color: #d8d6e8; font-size: 15.5px; line-height: 1.6; }
     .vy-play { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 16px; border-radius: 22px; border: 1px solid var(--ember); background: rgba(255,122,69,.16); color: var(--parchment); font: 700 13px 'Space Grotesk', sans-serif; cursor: pointer; }
+    .vy-reel { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 1000; display: flex; gap: 8px; justify-content: center; pointer-events: none; }
+    .vy-reel div { width: 30vw; max-width: 150px; aspect-ratio: 4/3; border-radius: 10px; background-size: cover; background-position: center; border: 2px solid rgba(255,255,255,.85); box-shadow: 0 6px 22px rgba(0,0,0,.6); animation: vyPop .6s cubic-bezier(.2,.9,.3,1.2) both; }
+    .vy-reel div:nth-child(2) { animation-delay: .15s; } .vy-reel div:nth-child(3) { animation-delay: .3s; }
+    @keyframes vyPop { from { opacity: 0; transform: translateY(24px) scale(.7) rotate(-4deg); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .vy-reel div { animation: none; } }
     .vy-play.on { background: var(--ember); color: #0b0b1a; }
     .vy-car { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 3px solid var(--ember); box-shadow: 0 0 0 4px rgba(255,122,69,.35), 0 0 18px var(--ember); }
     .vy-pop { min-width: 150px; max-width: 230px; font-family: 'Space Grotesk', sans-serif; }
@@ -440,13 +445,18 @@ window.VyPlaylist = (function () {
       if (route.length > 1) {
         var pb = document.createElement('button'); pb.type = 'button'; pb.className = 'vy-play'; pb.textContent = '▶ Přehrát cestu';
         var playing = false, token = 0, car = null, reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-        function stopPlay() { playing = false; token++; pb.classList.remove('on'); pb.textContent = '▶ Přehrát cestu'; if (car) { map.removeLayer(car); car = null; } map.closePopup(); }
+        var trail = null, reel = null, musicOn = null;
+        function clearReel() { if (reel) { reel.remove(); reel = null; } }
+        function showReel(ph) { clearReel(); if (!ph || !ph.length) return; reel = document.createElement('div'); reel.className = 'vy-reel';
+          ph.slice(0, 3).forEach(function (u) { var d = document.createElement('div'); d.style.backgroundImage = 'url("' + String(u).replace(/["'()\\]/g, '') + '")'; reel.appendChild(d); }); map.getContainer().appendChild(reel); }
+        function stopMusic() { if (musicOn && window.VyPlaylist) { try { VyPlaylist.playOne(musicOn.id, musicOn.t); } catch (e) {} } musicOn = null; }
+        function stopPlay() { clearReel(); stopMusic(); if (trail) { map.removeLayer(trail); trail = null; } playing = false; token++; pb.classList.remove('on'); pb.textContent = '▶ Přehrát cestu'; if (car) { map.removeLayer(car); car = null; } map.closePopup(); }
         function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
         function tween(a, b, ms, my) { return new Promise(function (res) {
           var t0 = performance.now();
           (function f(now) { if (my !== token) return res(false);
             var t = Math.min(1, (now - t0) / ms), e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-            car.setLatLng([a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e]); if (!map.getBounds().pad(-0.25).contains(car.getLatLng())) map.panTo(car.getLatLng(), { animate: true, duration: 0.6, easeLinearity: 1 });
+            car.setLatLng([a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e]); if (trail) trail.addLatLng(car.getLatLng()); if (!map.getBounds().pad(-0.25).contains(car.getLatLng())) map.panTo(car.getLatLng(), { animate: true, duration: 0.6, easeLinearity: 1 });
             if (t < 1) requestAnimationFrame(f); else res(true); })(t0); }); }
         pb.onclick = async function () {
           if (playing) { stopPlay(); return; }
@@ -454,12 +464,17 @@ window.VyPlaylist = (function () {
           document.querySelectorAll('#vyLegend .vy-chip').forEach(function (c) { c.classList.remove('on'); });
           car = L.marker(route[0].ll, { icon: L.divIcon({ className: '', html: '<div class="vy-car"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }), interactive: false, zIndexOffset: 900 }).addTo(map);
           map.setView(route[0].ll, 8, { animate: false });
+          trail = L.polyline([route[0].ll], { color: '#ff7a45', weight: 4, opacity: .9 }).addTo(map);
+          var tr = list.filter(function (a) { return a.music && /^[\w-]{11}$/.test(a.music.id || ''); })[0];
+          if (tr && window.VyPlaylist) { try { VyPlaylist.playOne(tr.music.id, tr.music.title); musicOn = { id: tr.music.id, t: tr.music.title }; } catch (e) {} }
           for (var n = 0; n < route.length; n++) {
             if (my !== token) return;
-            if (n > 0) { map.closePopup(); var d = km(route[n - 1].ll, route[n].ll), ms = reduce ? 50 : Math.max(900, Math.min(3200, d * 14));
+            if (n > 0) { map.closePopup(); clearReel(); var d = km(route[n - 1].ll, route[n].ll), ms = reduce ? 50 : Math.max(900, Math.min(3200, d * 14));
               if (!(await tween(route[n - 1].ll, route[n].ll, ms, my))) return; }
             var mk = stopMk[route[n].i + ':' + route[n].k]; if (mk) mk.openPopup();
-            await sleep(reduce ? 500 : 1700); if (my !== token) return;
+            if (trail) trail.addLatLng(route[n].ll);
+            try { if (window.PhotoStops) showReel(PhotoStops.photosForStop(list[route[n].i], route[n].k, 3)); } catch (e) {}
+            await sleep(reduce ? 500 : 2400); if (my !== token) return;
           }
           stopPlay(); fit();
         };

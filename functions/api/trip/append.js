@@ -45,6 +45,13 @@ export async function onRequestPost(context) {
   const key = 'daylog:' + (subId || '-') + ':' + date;
   const lat = Number(b.lat), lng = Number(b.lng), hasPos = b.lat != null && b.lng != null && Number.isFinite(lat) && Number.isFinite(lng);
   const wx = hasPos ? await weather(lat, lng) : '';
+  if (b.publishOnly) {
+    const pid = await env.ARTICLES.get(key);
+    if (!pid) return json({ error: 'Dnešní článek zatím neexistuje' }, 404);
+    const r = await updateArticle({ request: sub(request, 'PUT', { id: pid, published: true }), env });
+    if (!r.ok) { const e = await r.json().catch(() => ({})); return json({ error: e.error || 'Zveřejnění selhalo' }, r.status); }
+    return json({ ok: true, published: true, articleId: pid });
+  }
   const entry = entryHtml(b, wx);
   if (!b.note && !(b.photos && b.photos.length) && !b.place) return json({ error: 'Prázdný záznam' }, 400);
   const stop = hasPos ? { place: String(b.place || '').slice(0, 80), note: String(b.note || '').slice(0, 100), lat, lng } : null;
@@ -56,7 +63,7 @@ export async function onRequestPost(context) {
     const dd = date.split('-');
     const content = '<p></p><div class="day-log">' + entry + MARK + '</div>';
     const res = await createArticle({ request: sub(request, 'POST', {
-      title: String(b.title || '').trim() || 'Deník dne ' + (+dd[2]) + '. ' + (+dd[1]) + '. ' + dd[0],
+      title: String(b.title || '').trim() || 'Výlet ' + (+dd[2]) + '. ' + (+dd[1]) + '. ' + dd[0],
       content, published: !!b.publish, sectionId: b.sectionId || '', subsectionId: subId, date,
       place: b.place || '', lat: hasPos ? lat : null, lng: hasPos ? lng : null, stops: stop ? [stop] : []
     }), env });
@@ -72,7 +79,7 @@ export async function onRequestPost(context) {
   const stops = (Array.isArray(article.stops) ? article.stops.slice() : []);
   // zastávky jen když má článek už pozici (jinak by první bod chyběl a trasa by se začínala od druhého)
   if (stop) { if (!stops.length && Number.isFinite(article.lat) && Number.isFinite(article.lng)) stops.push({ place: article.place || '', note: '', lat: article.lat, lng: article.lng }); stops.push(stop); }
-  const res = await updateArticle({ request: sub(request, 'PUT', { id: article.id, content, stops: stops.slice(-40) }), env });
+  const res = await updateArticle({ request: sub(request, 'PUT', { id: article.id, content, stops: stops.slice(-40), ...(b.publish ? { published: true } : {}) }), env });
   if (!res.ok) { const e = await res.json().catch(() => ({})); return json({ error: e.error || 'Uložení selhalo' }, res.status); }
   const n = (content.match(/class="dl-entry"/g) || []).length;
   return json({ ok: true, created: false, articleId: article.id, entries: n });
