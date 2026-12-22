@@ -581,3 +581,17 @@ body.quotes-passthrough .quote-star.hover-active { animation-play-state: paused 
 .quote-star.hover-active .quote-inner, .quote-star.dragging .quote-inner { pointer-events: auto; cursor: grab; touch-action: none; }
 .quote-star.dragging .quote-inner { cursor: grabbing; }
 body.quote-dragging, body.quote-dragging * { -webkit-user-select: none !important; user-select: none !important; cursor: grabbing !important; }
+
+/* Rozsvícený citát (najetí myší, klepnutí, chycení za bod): barevný přechod písma bílá → růžová → zlatá se zářící aurou */
+.quote-star.hover-active .quote-text,
+.quote-star.dragging .quote-text {
+  background: linear-gradient(90deg, #fff 0%, #ffb3ff 45%, #ffd08a 100%);
+  -webkit-background-clip: text; background-clip: text;
+  color: transparent !important; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 8px rgba(230,90,255,.9)) drop-shadow(0 0 22px rgba(230,90,255,.6)) drop-shadow(0 1px 3px #000);
+  font-weight: 600;
+}
+.quote-star.hover-active .quote-inner::before,
+.quote-star.dragging .quote-inner::before { background: #ffe1ff; box-shadow: 0 0 12px 5px #ff7dff, 0 0 34px 12px rgba(255,170,90,.7); }
+.quote-star.hover-active .quote-author,
+.quote-star.dragging .quote-author { color: #ffd6a0; text-shadow: 0 0 10px rgba(255,190,110,.7); }
