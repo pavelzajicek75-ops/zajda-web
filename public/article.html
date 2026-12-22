@@ -14,7 +14,7 @@
   <link rel="preload" href="/fonts/space-grotesk-latin-ext-700-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/inter-latin-ext-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/fonts.css?v=20261024">
-  <link rel="stylesheet" href="/shared.css?v=20261224">
+  <link rel="stylesheet" href="/shared.css?v=20261225">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"
@@ -1328,6 +1328,7 @@
     injectArticleJsonLd(article, title, description);
 
     var html = '';
+    try { document.body.setAttribute('data-sec', String(article.sectionId || '')); } catch (e) {}
     var headerHtml = '<div class="article-header' + (!article.coverUrl && /^(travel|photo|projects|about)$/.test(String(article.sectionId)) ? ' tint tint-' + article.sectionId : '') + '">' +
       '<h1 class="article-title">' + escapeHtml(title) + '</h1>' +
       '<div class="article-meta">' +

@@ -56,7 +56,7 @@
   <link rel="preload" href="/fonts/space-grotesk-latin-ext-700-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/inter-latin-ext-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/fonts.css?v=20261024">
-  <link rel="stylesheet" href="/shared.css?v=20261224">
+  <link rel="stylesheet" href="/shared.css?v=20261225">
   <style>
     .title-block {
       position: relative; z-index: 10; text-align: center;
@@ -1085,6 +1085,7 @@
       if (!el || !a) return;
       var plain = (a.excerpt && a.excerpt.trim()) ? a.excerpt.trim() : String(a.content || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
       el.textContent = '';
+      el.setAttribute('data-sec', a.sectionId || '');
       if (a.coverUrl) {
         var im = document.createElement('img'); im.src = a.coverUrl; im.alt = ''; im.decoding = 'async'; im.fetchPriority = 'high';
         el.appendChild(im);
@@ -1136,7 +1137,7 @@
         var breadcrumb = await getArticleBreadcrumb(a);
         var meta = [breadcrumb, dateStr].filter(Boolean).join(' • ');
         var pinTag = (a.pinned ? '<span class="pinned-badge">📌 Top</span>' : '') + (window.isNewArticle && window.isNewArticle(a) ? '<span class="new-badge">NOVÉ</span>' : '');
-        html += '<a class="latest-item" href="/article?id=' + encodeURIComponent(artId) + '">' + escapeHtml(title) + pinTag + '<small>' + escapeHtml(meta) + '</small></a>';
+        html += '<a class="latest-item" data-sec="' + escapeHtml(a.sectionId || '') + '" href="/article?id=' + encodeURIComponent(artId) + '">' + escapeHtml(title) + pinTag + '<small>' + escapeHtml(meta) + '</small></a>';
       }
       // Třetí řádek: "Před rokem" / "Z archivu" (viz memory-card.js).
       try {
@@ -1399,7 +1400,7 @@
           ? a.excerpt
           : (a.content ? a.content.replace(/<[^>]+>/g, '').substring(0, 60) + '...' : '');
         var pinTag = (a.pinned ? '<span class="pinned-badge">📌</span>' : '') + (window.isNewArticle && window.isNewArticle(a) ? '<span class="new-badge">NOVÉ</span>' : '');
-        html += '<a class="article-link" href="/article?id=' + encodeURIComponent(artId) + '">' +
+        html += '<a class="article-link" data-sec="' + escapeHtml(a.sectionId || '') + '" href="/article?id=' + encodeURIComponent(artId) + '">' +
           '<span class="art-title">' + escapeHtml(title) + pinTag + '</span>' +
           (dateStr ? '<span class="art-date">' + escapeHtml(dateStr) + '</span>' : '') +
           (excerpt ? '<span class="art-excerpt">' + escapeHtml(excerpt) + '</span>' : '') +
@@ -1941,7 +1942,7 @@
             var dateStr = formatDate(a.date || a.created || '');
             var breadcrumb = await getArticleBreadcrumb(a);
             var meta = [breadcrumb, dateStr].filter(Boolean).join(' • ');
-            return '<a class="article-link" href="/article?id=' + encodeURIComponent(artId) + '">' +
+            return '<a class="article-link" data-sec="' + escapeHtml(a.sectionId || '') + '" href="/article?id=' + encodeURIComponent(artId) + '">' +
               '<span class="art-title">' + escapeHtml(title) + '</span>' +
               (meta ? '<span class="art-date">' + escapeHtml(meta) + '</span>' : '') +
               (hits[a.id] && hits[a.id].hit ? '<span class="art-date search-snippet">' + snippetHtml(a, hits[a.id].hit) + '</span>' : '') +

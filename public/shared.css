@@ -595,3 +595,50 @@ body.quote-dragging, body.quote-dragging * { -webkit-user-select: none !importan
 .quote-star.dragging .quote-inner::before { background: #ffe1ff; box-shadow: 0 0 12px 5px #ff7dff, 0 0 34px 12px rgba(255,170,90,.7); }
 .quote-star.hover-active .quote-author,
 .quote-star.dragging .quote-author { color: #ffd6a0; text-shadow: 0 0 10px rgba(255,190,110,.7); }
+
+/* ===== Vizuální vylepšení (jemné, jen přidávají) ===== */
+
+/* 1+2: karty článků nesou barvu své sekce (data-sec) a při najetí jemně zasvítí */
+[data-sec="travel"]   { --sc: #ff7a45; }
+[data-sec="photo"]    { --sc: #ecb13c; }
+[data-sec="projects"] { --sc: #3fd08f; }
+[data-sec="about"]    { --sc: #5a82ff; }
+.latest-item[data-sec], .article-link[data-sec] { transition: transform .25s, box-shadow .25s, background .25s, border-color .25s; }
+.latest-item[data-sec="travel"], .latest-item[data-sec="photo"], .latest-item[data-sec="projects"], .latest-item[data-sec="about"] { box-shadow: inset 3px 0 0 var(--sc); }
+.article-link[data-sec="travel"], .article-link[data-sec="photo"], .article-link[data-sec="projects"], .article-link[data-sec="about"] { border-left-color: var(--sc); }
+.latest-item[data-sec="travel"]:hover, .latest-item[data-sec="photo"]:hover, .latest-item[data-sec="projects"]:hover, .latest-item[data-sec="about"]:hover,
+.latest-item[data-sec="travel"]:focus-visible, .latest-item[data-sec="photo"]:focus-visible, .latest-item[data-sec="projects"]:focus-visible, .latest-item[data-sec="about"]:focus-visible {
+  transform: translateY(-1px); box-shadow: inset 3px 0 0 var(--sc), 0 6px 22px -8px var(--sc); }
+.article-link[data-sec="travel"]:hover, .article-link[data-sec="photo"]:hover, .article-link[data-sec="projects"]:hover, .article-link[data-sec="about"]:hover {
+  border-left-color: var(--sc); box-shadow: 0 6px 22px -10px var(--sc); }
+.story-hero[data-sec="travel"]:hover, .story-hero[data-sec="photo"]:hover, .story-hero[data-sec="projects"]:hover, .story-hero[data-sec="about"]:hover,
+.story-hero[data-sec="travel"]:focus-visible, .story-hero[data-sec="photo"]:focus-visible, .story-hero[data-sec="projects"]:focus-visible, .story-hero[data-sec="about"]:focus-visible {
+  border-color: var(--sc); box-shadow: 0 18px 54px -14px var(--sc); }
+.story-hero[data-sec="travel"] .story-hero-kicker, .story-hero[data-sec="photo"] .story-hero-kicker, .story-hero[data-sec="projects"] .story-hero-kicker, .story-hero[data-sec="about"] .story-hero-kicker { color: var(--sc); }
+
+/* 5: oddělovač v článku — tři svítící tečky („souhvězdí“) místo čáry */
+.article-body hr { height: 14px !important; background: none !important; position: relative; overflow: visible; }
+.article-body hr::before { content: ''; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: #fff;
+  box-shadow: -26px 5px 0 -1px rgba(255,255,255,.7), 26px -4px 0 -1px rgba(255,255,255,.7), 0 0 12px 3px rgba(230,120,255,.7), -26px 5px 9px 1px rgba(230,120,255,.45), 26px -4px 9px 1px rgba(230,120,255,.45); }
+
+/* 6: fotky v článku — jemný rám a „probuzení“ z rozmazání při načtení */
+body .article-body img { border: 1px solid rgba(255,255,255,.1); }
+@media (prefers-reduced-motion: no-preference) {
+  body .article-body img { animation: img-wake .7s ease-out both; }
+  @keyframes img-wake { from { filter: blur(10px) saturate(.6); opacity: .35; } to { filter: none; opacity: 1; } }
+}
+
+/* 7: čtecí lišta v barvě sekce článku (body[data-sec]) */
+body[data-sec="travel"] .reading-progress   { background: linear-gradient(90deg, #ff7a45, #ffb38a); box-shadow: 0 0 10px rgba(255,122,69,.55); }
+body[data-sec="photo"] .reading-progress    { background: linear-gradient(90deg, #ecb13c, #ffe08a); box-shadow: 0 0 10px rgba(236,177,60,.55); }
+body[data-sec="projects"] .reading-progress { background: linear-gradient(90deg, #3fd08f, #9af0c6); box-shadow: 0 0 10px rgba(63,208,143,.55); }
+body[data-sec="about"] .reading-progress    { background: linear-gradient(90deg, #5a82ff, #a9c0ff); box-shadow: 0 0 10px rgba(90,130,255,.55); }
+
+/* 4: plynulé prolnutí mezi stránkami (podporující prohlížeče; jinde se nic nemění) */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  ::view-transition-old(root) { animation: .16s ease-out both vt-out; }
+  ::view-transition-new(root) { animation: .24s ease-out both vt-in; }
+  @keyframes vt-out { to { opacity: 0; } }
+  @keyframes vt-in { from { opacity: 0; } }
+}
