@@ -642,3 +642,14 @@ body[data-sec="about"] .reading-progress    { background: linear-gradient(90deg,
   @keyframes vt-out { to { opacity: 0; } }
   @keyframes vt-in { from { opacity: 0; } }
 }
+
+/* ===== Deník dne: záznamy přidané během dne (čas · místo · počasí · text · fotky) ===== */
+.day-log { position: relative; margin: 22px 0; padding-left: 22px; border-left: 2px solid rgba(255,122,69,.4); }
+.day-log .dl-entry { position: relative; display: flex; gap: 12px; margin: 0 0 22px; }
+.day-log .dl-entry::before { content: ""; position: absolute; left: -29px; top: 7px; width: 10px; height: 10px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgba(255,122,69,.45), 0 0 14px rgba(255,122,69,.7); }
+.day-log .dl-time { flex: none; width: 46px; padding-top: 2px; font: 600 13px/1.4 "Space Grotesk", system-ui, sans-serif; color: var(--ember, #ff7a45); font-variant-numeric: tabular-nums; }
+.day-log .dl-body { min-width: 0; flex: 1; }
+.day-log .dl-place { font-weight: 600; margin-bottom: 4px; }
+.day-log .dl-wx { margin-left: 6px; font-weight: 400; opacity: .8; white-space: nowrap; }
+.day-log .dl-body p { margin: 0 0 8px; }
+.day-log .dl-body img { max-width: 100%; height: auto; border-radius: 10px; }
