@@ -31,7 +31,7 @@
    Při každé výraznější změně webu zvyš SW_VERSION o kousek níž — vynutí
    to smazání staré cache a čerstvé stažení všeho. */
 
-const SW_VERSION = 'v130';
+const SW_VERSION = 'v142';
 const SHELL_CACHE = 'zajda-shell-' + SW_VERSION;
 const RUNTIME_CACHE = 'zajda-runtime-' + SW_VERSION;
 // Články uložené čtenářem „na offline“ (offline-save.js). Jméno je bez verze,
@@ -126,7 +126,7 @@ self.addEventListener('fetch', function (event) {
   if (!sameOrigin && !isImageRequest(request, url)) return;
 
   // Rychlý zápis se musí otevřít i bez signálu (v terénu): síť napřed, záloha z cache.
-  if (sameOrigin && (url.pathname === '/admin/rychly-zapis.html' || url.pathname === '/admin/zapis.webmanifest')) {
+  if (sameOrigin && (url.pathname === '/admin/rychly-zapis.html' || url.pathname === '/admin/cestopis.html' || url.pathname === '/admin/sber.html' || url.pathname === '/admin/offline.html' || url.pathname === '/admin/offline.webmanifest' || url.pathname === '/admin/sber.webmanifest' || url.pathname === '/admin/zapis.webmanifest')) {
     event.respondWith(networkFirst(request, SHELL_CACHE));
     return;
   }
