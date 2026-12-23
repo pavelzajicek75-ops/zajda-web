@@ -81,8 +81,21 @@
     <button type="button" id="lgBtn" style="margin-top:10px;width:100%">Přihlásit a odeslat</button>
   </div>
 
+  <div class="build">
+    <b>✨ Hotovo? Vytvoř článek</b>
+    <p class="sub" style="margin:4px 0 0">Potřebuje signál. Nejdřív se odešle všechno z telefonu, pak se sestaví článek (koncept).</p>
+    <label for="title">Název článku (nepovinný)</label>
+    <input id="title" placeholder="Např. Den 3: Ze Splitu do Trogiru">
+    <label>Šablona</label>
+    <div class="styles">
+      <label><input type="radio" name="st" value="vypraveni" checked>Vyprávění<small>text s fotkami</small></label>
+      <label><input type="radio" name="st" value="foto">Fotoreportáž<small>hodně fotek</small></label>
+      <label><input type="radio" name="st" value="denik">Deník s časy<small>osa s časy</small></label>
+    </div>
+    <button type="button" id="mkBtn" style="margin-top:14px;width:100%">📤 Odeslat a vytvořit článek</button>
+  </div>
   <div class="msg" id="msg"></div>
-  <p class="sub" style="margin-top:22px">Večer v <a href="/admin/cestopis.html">🧳 Sběru pro cestopis</a> (online) z toho jedním tlačítkem uděláš článek. · <a href="/admin/index.html">Administrace</a></p>
+  <p class="sub" style="margin-top:22px"><a href="/admin/cestopis.html">Pokročilé: upravit nasbírané na webu</a> · <a href="/admin/index.html">Administrace</a></p>
 </main>
 <script>
 (function () {
@@ -290,7 +303,7 @@
       }
     } catch (e) { if (e && e.auth) showLogin(); else if (navigator.onLine && !(e && e.name === 'TypeError')) msg('❌ ' + e.message + ' (zůstává uloženo v telefonu, zkusí se znovu)', 'err'); }
     flushing = false; await qShow();
-    if (sent) msg('✅ Odesláno na web: ' + sent + '. Teď je můžeš večer sestavit do článku v adminu.', 'ok');
+    if (sent) msg('✅ Odesláno na web: ' + sent + '. Až budeš chtít, zmáčkni dole „Vytvořit článek“.', 'ok');
   }
   window.addEventListener('online', flush);
   $('flushBtn').onclick = flush;
@@ -326,6 +339,30 @@
       await qShow(); $('addState').textContent = '📥 Uloženo v telefonu'; await flush();
       if (navigator.onLine && token && !(await qAll()).length) $('addState').textContent = '✅ Odesláno';
     } catch (e) { msg('❌ ' + e.message, 'err'); $('addState').textContent = ''; }
+    btn.disabled = false;
+  };
+  try { var sv = localStorage.getItem('cpStyle'); if (sv) { var rr = document.querySelector('input[name=st][value=' + sv + ']'); if (rr) rr.checked = true; } } catch (e) {}
+  $('mkBtn').onclick = async function () {
+    if (!navigator.onLine) { msg('📴 Teď není signál. Sbírej dál, článek vytvoříš, až se připojíš.', 'err'); return; }
+    var btn = $('mkBtn'); btn.disabled = true;
+    try {
+      msg('⏳ Odesílám z telefonu…', 'info');
+      await flush();
+      if (!token) { msg('🔑 Nejdřív se přihlas (okénko výše), pak zmáčkni znovu.', 'err'); btn.disabled = false; return; }
+      if ((await qAll()).length) { msg('❌ Něco se nepodařilo odeslat — zkus to znovu za chvíli.', 'err'); btn.disabled = false; return; }
+      var st = document.querySelector('input[name=st]:checked').value; try { localStorage.setItem('cpStyle', st); } catch (e) {}
+      var box = await api('/api/trip/inbox?sub=' + encodeURIComponent($('sub').value) + '&date=' + encodeURIComponent($('date').value));
+      if (!(box.items || []).length) { msg('Pro tenhle den (' + $('date').value + ') zatím nic není. Zkontroluj „Výlet a den".', 'err'); btn.disabled = false; return; }
+      var rebuild = false;
+      if (box.articleId) rebuild = confirm('Z tohoto dne už článek je. OK = přepsat jeho obsah novým. Zrušit = vytvořit další.');
+      msg('⏳ Sestavuju článek…', 'info');
+      var r = await api('/api/trip/build', 'POST', { sub: $('sub').value, date: $('date').value, sectionId: $('sec').value, style: st, title: $('title').value.trim(), rebuild: rebuild });
+      var m = msg('✅ Článek je hotový jako koncept (veřejně zatím není).', 'ok');
+      var ed = el('a', '', '✏️ Doladit v editoru'); ed.href = '/admin/index.html#edit=' + encodeURIComponent(r.articleId); m.appendChild(document.createElement('br')); m.appendChild(ed);
+      var pb = el('button', 'sm', '🌍 Zveřejnit hned'); pb.type = 'button';
+      pb.onclick = async function () { if (!confirm('Zveřejnit článek na webu?')) return; try { await api('/api/articles/update', 'PUT', { id: r.articleId, published: true }); msg('✅ Zveřejněno na webu.', 'ok'); } catch (e) { msg('❌ ' + e.message, 'err'); } };
+      m.appendChild(document.createElement('br')); m.appendChild(pb);
+    } catch (e) { if (e && e.auth) { showLogin(); msg('🔑 Přihlas se a zmáčkni znovu.', 'err'); } else msg('❌ ' + e.message, 'err'); }
     btn.disabled = false;
   };
   qShow(); flush();
