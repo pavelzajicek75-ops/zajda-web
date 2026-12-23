@@ -1,6 +1,6 @@
 {
-  "name": "Zajda — Tvořit offline",
-  "short_name": "Offline",
+  "name": "Zajda — Tvořit web offline",
+  "short_name": "Tvořit",
   "id": "/admin/offline",
   "start_url": "/admin/offline.html",
   "scope": "/admin/",
