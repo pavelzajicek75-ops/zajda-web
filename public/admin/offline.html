@@ -178,7 +178,7 @@
 
   async function uploadBlobs(ph) {
     var fd = new FormData();
-    fd.append('file', ph.full, ph.base + '.jpg'); fd.append('thumb', ph.thumb, ph.base + '.jpg'); fd.append('galleryId', 'main');
+    fd.append('file', ph.full, ph.base + '.jpg'); fd.append('thumb', ph.thumb, ph.base + '.jpg'); fd.append('galleryId', ph.gid || 'main');
     var r = await fetch('/api/photos/upload', { method: 'POST', headers: auth(), body: fd });
     var j = await r.json().catch(function () { return {}; });
     if (r.status === 401) { var e = new Error('Přihlášení vypršelo — přihlas se znovu.'); e.auth = true; throw e; }
@@ -190,7 +190,8 @@
   /* ---------- Seznamy z webu (uloží se do telefonu, aby šly i offline) ---------- */
   var lists = { secs: [], subs: {}, gals: [{ id: 'main', title: 'main' }], arts: [] };
   function cget(k, d) { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (e) { return d; } }
-  function loadLists() { lists.secs = cget('ofSecs', []); lists.subs = cget('ofSubs', {}); lists.gals = cget('ofGals', lists.gals); lists.arts = cget('ofArts', []); }
+  function realGals() { return [{ id: 'main', title: '🖼️ Hlavní galerie (záložka Galerie v adminu)' }, { id: 'timeline', title: '🌌 Fotky milníků' }]; }
+  function loadLists() { lists.secs = cget('ofSecs', []); lists.subs = cget('ofSubs', {}); lists.gals = realGals().concat(cget('ofCustomGals', [])); lists.arts = cget('ofArts', []); }
   async function getj(u) { var r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); }
   async function refresh(quiet) {
     if (!navigator.onLine) { if (!quiet) msg('📴 Bez signálu — aktualizovat jde jen online.', 'err'); return false; }
@@ -200,19 +201,16 @@
       var secs = await getj('/api/sections/list'); if (!Array.isArray(secs)) throw new Error('sekce');
       var subs = {}; step = 'výlety'; if (!quiet) msg('⏳ Aktualizuju: výlety…', 'info');
       for (var i = 0; i < secs.length; i++) { var s2 = await getj('/api/subsections/by-section?sectionId=' + encodeURIComponent(secs[i].id)); subs[secs[i].id] = Array.isArray(s2) ? s2 : []; }
-      step = 'galerie'; if (!quiet) msg('⏳ Aktualizuju: galerie…', 'info');
-      var g = await getj('/api/photos/galleries');
       step = 'články'; if (!quiet) msg('⏳ Aktualizuju: články…', 'info');
       var arts = await getj('/api/articles/list');
       localStorage.setItem('ofSecs', JSON.stringify(secs)); localStorage.setItem('ofSubs', JSON.stringify(subs));
-      if (Array.isArray(g) && g.length) localStorage.setItem('ofGals', JSON.stringify(g.map(function (x) { return { id: x.id, title: x.title || x.id }; })));
       if (Array.isArray(arts)) localStorage.setItem('ofArts', JSON.stringify(arts.slice(0, 300).map(function (x) { return { id: x.id, title: x.title }; })));
       localStorage.setItem('ofWhen', String(Date.now()));
       loadLists(); showWhen();
       if (!quiet) {
         // i samotná aplikace: stáhne se nejnovější verze, použije se při dalším otevření
         try { await fetch(location.pathname, { cache: 'reload' }); await fetch('/admin/offline.webmanifest', { cache: 'reload' }); var reg = await navigator.serviceWorker.getRegistration(); if (reg) reg.update(); } catch (e) {}
-        msg('✅ Aktualizováno: ' + secs.length + ' sekcí, ' + (g.length || 0) + ' galerií, ' + (arts.length || 0) + ' článků. Aplikace je v nejnovější verzi (použije se při příštím otevření).', 'ok');
+        msg('✅ Aktualizováno: ' + secs.length + ' sekcí a ' + (arts.length || 0) + ' článků. Aplikace je v nejnovější verzi (použije se při příštím otevření).', 'ok');
       }
       return true;
     } catch (e) { if (!quiet) msg('❌ Aktualizace selhala u kroku „' + step + '". Zkus to za chvíli.', 'err'); return false; }
@@ -333,13 +331,39 @@
   function photosForm(box, it) {
     var blobs = it ? (it.blobs || []).slice() : [];
     box.appendChild(el('h2', '', 'Fotky do galerie'));
-    var gal = fld(box, 'Galerie', el('select')); opts(gal, lists.gals, 'id', function (x) { return x.title || x.id; }); gal.value = (it && it.d.galleryId) || 'main';
+    var gal = fld(box, 'Výchozí galerie pro nové fotky', el('select'));
+    function galOpts(v) { loadLists(); opts(gal, lists.gals, 'id', function (x) { return x.title || x.id; }); gal.value = v; if (gal.value !== v) gal.value = 'main'; note(); }
+    var gn = el('p', 'sub'); gn.style.margin = '6px 0 0'; box.appendChild(gn);
+    function note() { gn.textContent = gal.value === 'main' ? 'Uvidíš je v adminu v záložce Galerie.' : gal.value === 'timeline' ? 'Fotky pro milníky na časové ose.' : 'Vlastní galerie: fotky se uloží na web (a do záloh), ale záložka Galerie v adminu zatím ukazuje jen Hlavní galerii.'; }
+    gal.onchange = note;
+    var ng = el('button', 'sec sm', '➕ Nová galerie'); ng.type = 'button'; ng.style.marginTop = '6px'; box.appendChild(ng);
+    ng.onclick = function () {
+      var name = (prompt('Název nové galerie (např. Chorvatsko 2026)') || '').trim(); if (!name) return;
+      var id = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || ('galerie-' + Date.now());
+      var cg = cget('ofCustomGals', []); if (!cg.some(function (x) { return x.id === id; }) && id !== 'main' && id !== 'timeline') { cg.push({ id: id, title: '📁 ' + name }); try { localStorage.setItem('ofCustomGals', JSON.stringify(cg)); } catch (e) {} }
+      galOpts(id);
+    };
+    galOpts((it && it.d.galleryId) || 'main');
     var fi = fld(box, 'Fotky z galerie telefonu (i víc najednou)', inp('file')); fi.accept = 'image/*'; fi.multiple = true;
-    var th = el('div', 'ph'); box.appendChild(th);
-    function draw() { th.textContent = ''; blobs.forEach(function (b, k) { var w = el('div'), im = el('img'); im.src = blobUrl(b.thumb); w.appendChild(im); var x = el('b', '', '×'); x.onclick = function () { blobs.splice(k, 1); draw(); }; w.appendChild(x); th.appendChild(w); }); }
-    draw(); fi.onchange = async function () { var p = await pickPhotos(Array.prototype.slice.call(fi.files)); fi.value = ''; blobs = blobs.concat(p); draw(); };
+    box.appendChild(el('p', 'sub', 'U každé fotky můžeš vybrat galerii (roztřídění), otočit ji nebo odebrat. Nahraje se to tak, jak to tady nastavíš.'));
+    var th = el('div'); box.appendChild(th);
+    function rot(blob) { return new Promise(function (res, rej) { var u = URL.createObjectURL(blob), im = new Image(); im.onload = function () { var c = document.createElement('canvas'); c.width = im.naturalHeight; c.height = im.naturalWidth; var x = c.getContext('2d'); x.translate(c.width, 0); x.rotate(Math.PI / 2); x.drawImage(im, 0, 0); URL.revokeObjectURL(u); c.toBlob(function (b2) { b2 ? res(b2) : rej(new Error('rotace')); }, 'image/jpeg', 0.88); }; im.onerror = function () { URL.revokeObjectURL(u); rej(new Error('rotace')); }; im.src = u; }); }
+    function draw() {
+      th.textContent = '';
+      blobs.forEach(function (b, k) {
+        var c = el('div', 'it'), im = el('img'); im.src = blobUrl(b.thumb); im.style.cssText = 'width:84px;height:84px;object-fit:cover;border-radius:9px;flex:none'; c.appendChild(im);
+        var t = el('div', 't'); t.style.cssText = 'display:flex;flex-direction:column;gap:6px';
+        var gs = el('select'); opts(gs, lists.gals, 'id', function (x) { return x.title || x.id; }); gs.value = b.gid || gal.value; gs.onchange = function () { b.gid = gs.value; }; t.appendChild(gs);
+        var tl = el('div', 'tools'); tl.style.marginTop = '0';
+        var r = el('button', 'sec sm', '↻ Otočit'); r.type = 'button'; r.onclick = async function () { r.disabled = true; try { b.full = await rot(b.full); b.thumb = await rot(b.thumb); } catch (e) { msg('❌ Fotku se nepodařilo otočit.', 'err'); } draw(); };
+        var x = el('button', 'sec sm', '🗑'); x.type = 'button'; x.onclick = function () { blobs.splice(k, 1); draw(); };
+        tl.appendChild(r); tl.appendChild(x); t.appendChild(tl); c.appendChild(t); th.appendChild(c);
+      });
+    }
+    draw(); fi.onchange = async function () { var p2 = await pickPhotos(Array.prototype.slice.call(fi.files)); fi.value = ''; p2.forEach(function (q) { q.gid = gal.value; }); blobs = blobs.concat(p2); draw(); };
     formBtns(box, async function () {
       if (!blobs.length) { msg('Vyber aspoň jednu fotku.', 'err'); return; }
+      blobs.forEach(function (b) { if (!b.gid) b.gid = gal.value; });
       var rec = it || { type: 'photos', created: Date.now() }; rec.d = { galleryId: gal.value }; rec.blobs = blobs; rec.sent = false; rec.urls = {};
       await put(rec); closeForm(); drawList(); msg('💾 Uloženo v telefonu.', 'ok');
     });
@@ -375,7 +399,7 @@
       $('loginBox').style.display = 'none'; $('lgPass').value = ''; send();
     } catch (e) { msg('❌ ' + e.message, 'err'); }
   };
-  async function up(it, k) { it.urls = it.urls || {}; if (!it.urls[k]) { it.urls[k] = await uploadBlobs(it.blobs[k]); await put(it); } return it.urls[k]; }
+  async function up(it, k, gid) { it.urls = it.urls || {}; if (!it.urls[k]) { var b = it.blobs[k]; b.gid = gid || 'main'; it.urls[k] = await uploadBlobs(b); await put(it); } return it.urls[k]; }
   var sending = false;
   async function send() {
     if (sending) return;
@@ -387,9 +411,9 @@
     try {
       for (var n = 0; n < items.length; n++) {
         var it = items[n]; msg('⏳ Odesílám ' + (n + 1) + ' z ' + items.length + ' (' + titleOf(it) + ')…', 'info');
-        if (it.type === 'photos') { for (var k = 0; k < it.blobs.length; k++) await up(it, k); }
+        if (it.type === 'photos') { for (var k = 0; k < it.blobs.length; k++) await up(it, k, it.blobs[k].gid || it.d.galleryId); }
         else if (it.type === 'milestone') {
-          var ph = []; for (var k2 = 0; k2 < it.blobs.length; k2++) ph.push(await up(it, k2));
+          var ph = []; for (var k2 = 0; k2 < it.blobs.length; k2++) ph.push(await up(it, k2, 'timeline'));
           var r = await api('/api/timeline/create', 'POST', { date: it.d.date, title: it.d.title, text: it.d.text, photos: ph, linkedArticleId: it.d.linkedArticleId });
           it.remote = r.id;
         } else {
