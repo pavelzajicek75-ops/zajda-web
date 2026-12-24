@@ -63,8 +63,10 @@
     <label style="display:flex;gap:8px;align-items:center;font-weight:500;margin:8px 0 0"><input type="checkbox" id="pubAll" style="width:auto"> Odeslané články rovnou zveřejnit (jinak koncepty)</label>
     <div class="wx" id="updInfo" style="margin-top:4px"></div>
     <details style="margin-top:6px"><summary style="cursor:pointer;color:var(--mute);font-size:14px">⚙️ Velikost a kvalita fotek (stejné jako v administraci)</summary>
-      <div class="row"><div><label for="usRes">Delší strana</label><select id="usRes"><option value="0">Originál</option><option value="3000">3000 px</option><option value="2000">2000 px</option><option value="1600">1600 px</option><option value="1200">1200 px</option></select></div>
-      <div><label for="usQ">Kvalita</label><select id="usQ"><option value="0.95">Vysoká 95 %</option><option value="0.85">Dobrá 85 %</option><option value="0.7">Střední 70 %</option><option value="0.6">Nízká 60 %</option></select></div></div>
+      <div class="row"><div><label for="usRes">Rozlišení (delší strana)</label><select id="usRes"><option value="1000">1000 px</option><option value="2000">2000 px</option><option value="4000">4000 px</option><option value="0">Originál</option></select></div>
+      <div><label for="usQ">Kvalita</label><select id="usQ"><option value="0.7">70 %</option><option value="0.85">85 %</option><option value="0.95">95 %</option><option value="0.99">99 %</option></select></div></div>
+      <label for="usRot">Automatické otočení podle EXIF</label><select id="usRot"><option value="1">Ano</option><option value="0">Ne</option></select>
+      <p class="sub" style="margin:6px 0 0">Stejné volby i výpočet jako při nahrávání v administraci. Náhled se vždy dělá v 320 px a kvalitě 72 %.</p>
     </details>
   </div>
   <div class="card" id="loginBox" style="display:none;border-color:var(--ember)">
@@ -289,12 +291,12 @@
   function applyFilters(ctx, w, h, f) {
     var ex = +f.exposure || 0, co = +f.contrast || 0, sa = +f.saturation || 0, vi = +f.vibrance || 0, sh = +f.shadows || 0, hi = +f.highlights || 0, tp = +f.temp || 0, vg = +f.vignette || 0, sp = +f.sharpen || 0, bp = +f.blackPoint || 0, wp = f.whitePoint == null ? 255 : +f.whitePoint;
     if (!(ex || co || sa || vi || sh || hi || tp || vg || sp || bp || wp !== 255)) return;
+    var lutR = new Uint8ClampedArray(256), lm0 = 1 + ex / 100, cm0 = 1 + co / 100, lv0 = wp > bp + 10 ? 255 / (wp - bp) : 1;
+    for (var q0 = 0; q0 < 256; q0++) lutR[q0] = ((((q0 - bp) * lv0) * lm0) - 128) * cm0 + 128;
     var id = ctx.getImageData(0, 0, w, h), d = id.data, bm = 1 + ex / 100, cm = 1 + co / 100, sm = 1 + sa / 100, lv = wp > bp + 10 ? 255 / (wp - bp) : 1, cx = w / 2, cy = h / 2, rmax = Math.sqrt(cx * cx + cy * cy);
     for (var i = 0, px = 0; i < d.length; i += 4, px++) {
       var r = d[i], g = d[i + 1], b = d[i + 2];
-      if (bp || wp !== 255) { r = (r - bp) * lv; g = (g - bp) * lv; b = (b - bp) * lv; }
-      r *= bm; g *= bm; b *= bm;
-      r = (r - 128) * cm + 128; g = (g - 128) * cm + 128; b = (b - 128) * cm + 128;
+      r = lutR[r]; g = lutR[g]; b = lutR[b];
       var L = 0.299 * r + 0.587 * g + 0.114 * b;
       if (sh || hi) { var t = L / 255, add = sh * 0.6 * Math.max(0, 1 - t * 2) + hi * 0.6 * Math.max(0, t * 2 - 1); r += add; g += add; b += add; }
       if (tp) { r += tp * 0.4; b -= tp * 0.4; }
@@ -311,25 +313,25 @@
   }
   /* edit: { rot: 0..3 čtvrtotáček, crop: {x,y,w,h} v podílech otočené fotky | null, auto: bool } */
   async function renderEdited(src, edit, maxSide, quality) {
-    edit = edit || {}; var bmp = await bmpOf(src, false), q = (edit.rot || 0) % 4, sw = bmp.width || bmp.naturalWidth, sh = bmp.height || bmp.naturalHeight;
+    edit = edit || {}; var bmp = await bmpOf(src, upSettings().autoRotate !== false), q = (edit.rot || 0) % 4, sw = bmp.width || bmp.naturalWidth, sh = bmp.height || bmp.naturalHeight;
     var rw = q % 2 ? sh : sw, rh = q % 2 ? sw : sh, c1 = document.createElement('canvas'); c1.width = rw; c1.height = rh;
     var x1 = c1.getContext('2d'); x1.translate(rw / 2, rh / 2); x1.rotate(q * Math.PI / 2); x1.drawImage(bmp, -sw / 2, -sh / 2);
-    var cr = edit.crop || { x: 0, y: 0, w: 1, h: 1 }, cx = Math.round(cr.x * rw), cy = Math.round(cr.y * rh), cw = Math.max(1, Math.round(cr.w * rw)), ch2 = Math.max(1, Math.round(cr.h * rh));
+    var cr = edit.crop || { x: 0, y: 0, w: 1, h: 1 }, cx = Math.round(cr.x * rw), cy = Math.round(cr.y * rh), cw = Math.max(1, Math.min(rw - cx, Math.round(cr.w * rw))), ch2 = Math.max(1, Math.min(rh - cy, Math.round(cr.h * rh)));
+    if (cr.asp) { ch2 = Math.max(1, Math.round(cw / cr.asp)); if (cy + ch2 > rh) { ch2 = rh - cy; cw = Math.max(1, Math.round(ch2 * cr.asp)); } }
     var k = maxSide && Math.max(cw, ch2) > maxSide ? maxSide / Math.max(cw, ch2) : 1, ow = Math.max(1, Math.round(cw * k)), oh = Math.max(1, Math.round(ch2 * k));
     var c2 = document.createElement('canvas'); c2.width = ow; c2.height = oh; var x2 = c2.getContext('2d'); x2.drawImage(c1, cx, cy, cw, ch2, 0, 0, ow, oh);
     if (edit.auto) autoLevels(x2, ow, oh);
     if (edit.f) applyFilters(x2, ow, oh, edit.f);
-    return new Promise(function (res, rej) { c2.toBlob(function (b) { b ? res(b) : rej(new Error('toBlob')); }, 'image/jpeg', quality); });
+    if (bmp.close) try { bmp.close(); } catch (e) {} c1.width = c1.height = 0;
+    return new Promise(function (res, rej) { c2.toBlob(function (b) { c2.width = c2.height = 0; b ? res(b) : rej(new Error('toBlob')); }, 'image/jpeg', quality); });
   }
-  async function previews(b) { b.full = await renderEdited(b.src, null, 1200, 0.8); b.thumb = await renderEdited(b.src, null, 480, 0.75); }
+  async function previews(b) { b.full = await renderEdited(b.src, null, 1200, 0.8); b.thumb = await renderEdited(b.full, null, 480, 0.75); }
   async function pickPhotos(files) {
     var out = [], st = upSettings();
     for (var i = 0; i < files.length; i++) {
       msg('⏳ Zpracovávám fotku ' + (i + 1) + ' z ' + files.length + '…', 'info');
       var m = await exifOf(files[i]);
-      var bm = await bmpOf(files[i], st.autoRotate !== false), kk = Math.min(1, 4000 / Math.max(bm.width || bm.naturalWidth, bm.height || bm.naturalHeight)), c = document.createElement('canvas');
-      c.width = Math.round((bm.width || bm.naturalWidth) * kk); c.height = Math.round((bm.height || bm.naturalHeight) * kk); c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height);
-      var src = await new Promise(function (res) { c.toBlob(res, 'image/jpeg', 0.92); });
+      var src = files[i];                       // původní soubor beze změny — finální velikost/kvalita se spočítá až při odeslání (jedna kompresní generace, stejně jako online)
       var o = { src: src, base: (files[i].name || 'foto').replace(/\.[^.]+$/, ''), lat: m.lat != null ? m.lat : null, lng: m.lng != null ? m.lng : null, t: takenMs(m) };
       await previews(o); out.push(o);
     }
@@ -460,7 +462,7 @@
     var fi = fld(box, 'Fotky z galerie telefonu (i víc najednou)', inp('file')); fi.accept = 'image/*'; fi.multiple = true;
     box.appendChild(el('p', 'sub', 'Složky se načtou z tvé administrace (🔄 Aktualizovat). U každé fotky vybereš složku, můžeš ji ořezat, vylepšit, otočit nebo odebrat. Nahraje se to přesně tak, jak to tady nastavíš.'));
     var th = el('div'); box.appendChild(th);
-    async function applyEdit(b, edit) { b.src = await renderEdited(b.src || b.full, edit, 4000, 0.92); await previews(b); }
+    async function applyEdit(b, edit) { b.src = await renderEdited(b.src || b.full, edit, upSettings().maxRes || 0, 0.95); await previews(b); }
     function cropModal(b, done) {
       var ov = el('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(5,8,18,.97);display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px;overflow:auto';
       var cv = el('canvas'); cv.style.cssText = 'max-width:100%;touch-action:none;border-radius:8px'; var bar = el('div', 'tools'); bar.style.justifyContent = 'center';
@@ -472,14 +474,37 @@
         var x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height); x.drawImage(img, 0, 0, cv.width, cv.height);
         if (auto) autoLevels(x, cv.width, cv.height);
         applyFilters(x, cv.width, cv.height, F);
-        if (rc) { x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(0, 0, cv.width, rc.y); x.fillRect(0, rc.y + rc.h, cv.width, cv.height - rc.y - rc.h); x.fillRect(0, rc.y, rc.x, rc.h); x.fillRect(rc.x + rc.w, rc.y, cv.width - rc.x - rc.w, rc.h); x.strokeStyle = '#ff7a45'; x.lineWidth = 2; x.strokeRect(rc.x, rc.y, rc.w, rc.h); }
+        if (rc) { x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(0, 0, cv.width, rc.y); x.fillRect(0, rc.y + rc.h, cv.width, cv.height - rc.y - rc.h); x.fillRect(0, rc.y, rc.x, rc.h); x.fillRect(rc.x + rc.w, rc.y, cv.width - rc.x - rc.w, rc.h); x.strokeStyle = '#ff7a45'; x.lineWidth = 2; x.strokeRect(rc.x, rc.y, rc.w, rc.h); x.fillStyle = '#ff7a45'; [[rc.x, rc.y], [rc.x + rc.w, rc.y], [rc.x, rc.y + rc.h], [rc.x + rc.w, rc.y + rc.h]].forEach(function (q) { x.fillRect(q[0] - 7, q[1] - 7, 14, 14); }); x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 1; x.beginPath(); x.moveTo(rc.x + rc.w / 3, rc.y); x.lineTo(rc.x + rc.w / 3, rc.y + rc.h); x.moveTo(rc.x + rc.w * 2 / 3, rc.y); x.lineTo(rc.x + rc.w * 2 / 3, rc.y + rc.h); x.moveTo(rc.x, rc.y + rc.h / 3); x.lineTo(rc.x + rc.w, rc.y + rc.h / 3); x.moveTo(rc.x, rc.y + rc.h * 2 / 3); x.lineTo(rc.x + rc.w, rc.y + rc.h * 2 / 3); x.stroke(); }
       }
       function pt(e) { var r = cv.getBoundingClientRect(); return { x: Math.max(0, Math.min(cv.width, (e.clientX - r.left) * cv.width / r.width)), y: Math.max(0, Math.min(cv.height, (e.clientY - r.top) * cv.height / r.height)) }; }
-      cv.onpointerdown = function (e) { cv.setPointerCapture(e.pointerId); st0 = pt(e); rc = { x: st0.x, y: st0.y, w: 0, h: 0 }; };
-      cv.onpointermove = function (e) { if (!st0) return; var p = pt(e), w = p.x - st0.x, h = p.y - st0.y; if (asp) { h = Math.sign(h || 1) * Math.abs(w) / asp; } var nx = Math.min(st0.x, st0.x + w), ny = Math.min(st0.y, st0.y + h); rc = { x: Math.max(0, nx), y: Math.max(0, ny), w: Math.abs(w), h: Math.abs(h) }; if (rc.y + rc.h > cv.height) { rc.h = cv.height - rc.y; if (asp) rc.w = rc.h * asp; } paint(); };
-      cv.onpointerup = function () { st0 = null; if (rc && (rc.w < 12 || rc.h < 12)) rc = null; paint(); };
+      var mode = '', anc = null, orig = null, HS = 30;
+      function fitAsp(v) {                       // největší obdélník daného poměru, vycentrovaný (90 % fotky)
+        var W = cv.width * 0.9, H = cv.height * 0.9, w = W, h = v ? w / v : H * 0.8;
+        if (!v) { w = W * 0.85; h = H * 0.85; } else if (h > H) { h = H; w = h * v; }
+        rc = { x: (cv.width - w) / 2, y: (cv.height - h) / 2, w: w, h: h };
+      }
+      function clampRc() { rc.w = Math.max(24, Math.min(cv.width, rc.w)); rc.h = Math.max(24, Math.min(cv.height, rc.h)); rc.x = Math.max(0, Math.min(cv.width - rc.w, rc.x)); rc.y = Math.max(0, Math.min(cv.height - rc.h, rc.y)); }
+      function corner(p) { if (!rc) return ''; var cs = { tl: [rc.x, rc.y], tr: [rc.x + rc.w, rc.y], bl: [rc.x, rc.y + rc.h], br: [rc.x + rc.w, rc.y + rc.h] }; for (var k in cs) if (Math.abs(p.x - cs[k][0]) < HS && Math.abs(p.y - cs[k][1]) < HS) return k; return ''; }
+      cv.onpointerdown = function (e) {
+        cv.setPointerCapture(e.pointerId); anc = pt(e); orig = rc ? { x: rc.x, y: rc.y, w: rc.w, h: rc.h } : null;
+        var c = corner(anc);
+        if (c) mode = c; else if (rc && anc.x > rc.x && anc.x < rc.x + rc.w && anc.y > rc.y && anc.y < rc.y + rc.h) mode = 'move'; else { mode = 'new'; rc = { x: anc.x, y: anc.y, w: 0, h: 0 }; orig = null; }
+      };
+      cv.onpointermove = function (e) {
+        if (!mode) return; var p = pt(e), dx = p.x - anc.x, dy = p.y - anc.y;
+        if (mode === 'move') { rc.x = orig.x + dx; rc.y = orig.y + dy; clampRc(); }
+        else if (mode === 'new') { var w = p.x - anc.x, h = p.y - anc.y; if (asp) h = (h < 0 ? -1 : 1) * Math.abs(w) / asp; var x2 = anc.x + w, y2 = anc.y + h;
+          if (asp) { var maxW = (w < 0 ? anc.x : cv.width - anc.x), maxH = (h < 0 ? anc.y : cv.height - anc.y), k = Math.min(1, maxW / Math.max(1, Math.abs(w)), maxH / Math.max(1, Math.abs(h))); w *= k; h *= k; x2 = anc.x + w; y2 = anc.y + h; }
+          rc = { x: Math.min(anc.x, x2), y: Math.min(anc.y, y2), w: Math.abs(w), h: Math.abs(h) }; }
+        else {                                     // tažení rohu: protější roh zůstává
+          var fx = mode[1] === 'l' ? orig.x + orig.w : orig.x, fy = mode[0] === 't' ? orig.y + orig.h : orig.y, nw = Math.abs(p.x - fx), nh = Math.abs(p.y - fy);
+          if (asp) { if (nw / asp > nh) nh = nw / asp; else nw = nh * asp; var mx = (p.x < fx ? fx : cv.width - fx), my = (p.y < fy ? fy : cv.height - fy), k2 = Math.min(1, mx / nw, my / nh); nw *= k2; nh *= k2; }
+          rc = { x: p.x < fx ? fx - nw : fx, y: p.y < fy ? fy - nh : fy, w: nw, h: nh }; }
+        paint();
+      };
+      cv.onpointerup = cv.onpointercancel = function () { mode = ''; if (rc && (rc.w < 16 || rc.h < 16)) rc = null; paint(); };
       function bt(label, fn, cls) { var q = el('button', cls || 'sec sm', label); q.type = 'button'; q.onclick = fn; bar.appendChild(q); return q; }
-      [['Volný', 0], ['1:1', 1], ['4:3', 4 / 3], ['3:2', 3 / 2], ['16:9', 16 / 9], ['3:4', 3 / 4]].forEach(function (a) { bt(a[0], function () { asp = a[1]; msg('Poměr stran: ' + a[0], 'info'); }); });
+      [['Volný', 0], ['1:1', 1], ['4:3', 4 / 3], ['3:2', 3 / 2], ['16:9', 16 / 9], ['3:4', 3 / 4]].forEach(function (a) { var ab0 = bt(a[0], function () { asp = a[1]; fitAsp(asp); Array.prototype.forEach.call(bar.querySelectorAll('[data-asp]'), function (q) { q.style.outline = ''; }); ab0.style.outline = '2px solid #ff7a45'; paint(); }); ab0.dataset.asp = '1'; });
       bt('Celá fotka', function () { rc = null; paint(); });
       var SL = [['exposure', 'Expozice', -100, 100], ['contrast', 'Kontrast', -100, 100], ['shadows', 'Stíny', -100, 100], ['highlights', 'Světla', -100, 100], ['temp', 'Teplota', -100, 100], ['saturation', 'Sytost', -100, 100], ['vibrance', 'Živost', -100, 100], ['vignette', 'Vinětace', 0, 100], ['sharpen', 'Doostření', 0, 100]], sliders = {}, pt2 = null;
       var pr = cget('ofPresets', []);
@@ -488,7 +513,7 @@
       SL.forEach(function (a) { var row = el('div'); row.style.cssText = 'display:grid;grid-template-columns:92px 1fr 36px;gap:8px;align-items:center;margin-top:4px;font-size:13px'; var lb = el('span', '', a[1]), rg = el('input'); rg.type = 'range'; rg.min = a[2]; rg.max = a[3]; rg.value = 0; rg.style.cssText = 'padding:0;min-height:28px'; var vl = el('span', '', '0'); rg.oninput = function () { F[a[0]] = +rg.value; vl.textContent = rg.value; clearTimeout(pt2); pt2 = setTimeout(paint, 40); }; rg.ondblclick = function () { rg.value = 0; rg.oninput(); }; sliders[a[0]] = rg; row.appendChild(lb); row.appendChild(rg); row.appendChild(vl); pw.appendChild(row); });
       var ab = bt('✨ Auto vylepšení: vyp', function () { auto = !auto; ab.textContent = '✨ Auto vylepšení: ' + (auto ? 'zap' : 'vyp'); paint(); });
       var ok = bt('✔ Použít', async function () {
-        ok.disabled = true; var cr = rc ? { x: rc.x / cv.width, y: rc.y / cv.height, w: rc.w / cv.width, h: rc.h / cv.height } : null;
+        ok.disabled = true; var cr = rc ? { x: rc.x / cv.width, y: rc.y / cv.height, w: rc.w / cv.width, h: rc.h / cv.height, asp: asp || 0 } : null;
         try { await applyEdit(b, { crop: cr, auto: auto, f: F }); } catch (e) { msg('❌ Úprava se nepovedla.', 'err'); }
         URL.revokeObjectURL(prevUrl); ov.remove(); done();
       }, ''); bt('Zrušit', function () { URL.revokeObjectURL(prevUrl); ov.remove(); });
@@ -596,9 +621,13 @@
   }
   $('sendBtn').onclick = send;
 
-  (function () { var st = upSettings(); $('usRes').value = String(st.maxRes === undefined ? 2000 : st.maxRes); if (!$('usRes').value) $('usRes').value = '2000'; $('usQ').value = String(st.quality); if (!$('usQ').value) $('usQ').value = '0.85';
-    function sv() { var cur = upSettings(); cur.maxRes = parseInt($('usRes').value, 10) || 0; cur.quality = parseFloat($('usQ').value) || 0.85; try { localStorage.setItem('uploadSettings', JSON.stringify(cur)); } catch (e) {} }
-    $('usRes').onchange = sv; $('usQ').onchange = sv; })();
+  (function () {
+    var st = upSettings();
+    function setSel(id, v) { var e = $(id); e.value = String(v); if (e.value !== String(v)) { var o = el('option', '', String(v)); o.value = String(v); e.appendChild(o); e.value = String(v); } }
+    setSel('usRes', st.maxRes === undefined ? 2000 : st.maxRes); setSel('usQ', st.quality); $('usRot').value = st.autoRotate === false ? '0' : '1';
+    function sv() { var cur = upSettings(); cur.maxRes = parseInt($('usRes').value, 10) || 0; cur.quality = parseFloat($('usQ').value) || 0.85; cur.autoRotate = $('usRot').value === '1'; try { localStorage.setItem('uploadSettings', JSON.stringify(cur)); } catch (e) {} }
+    $('usRes').onchange = sv; $('usQ').onchange = sv; $('usRot').onchange = sv;
+  })();
   loadLists(); showWhen(); drawList(); refresh(true);
 })();
 </script>
