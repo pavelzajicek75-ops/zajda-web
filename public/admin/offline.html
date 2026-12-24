@@ -58,7 +58,7 @@
 <main>
   <div class="bar">
     <b style="font-size:19px">✍️ Tvořit offline</b> <span class="wx" id="net"></span>
-    <div class="tabs"><button type="button" data-tab="article" class="on">📝 Články</button><button type="button" data-tab="photos">🖼️ Fotky</button><button type="button" data-tab="milestone">🌌 Milníky</button></div>
+    <div class="tabs"><button type="button" data-tab="article" class="on">📝 Články</button><button type="button" data-tab="photos">🖼️ Galerie</button><button type="button" data-tab="milestone">🌌 Milníky</button></div>
     <div class="row" style="margin-top:6px"><button type="button" class="sec" id="updBtn">🔄 Aktualizovat</button><button type="button" id="sendBtn">📤 Odeslat na web</button></div>
     <label style="display:flex;gap:8px;align-items:center;font-weight:500;margin:8px 0 0"><input type="checkbox" id="pubAll" style="width:auto"> Odeslané články rovnou zveřejnit (jinak koncepty)</label>
     <div class="wx" id="updInfo" style="margin-top:4px"></div>
@@ -252,7 +252,7 @@
         var x = el('button', 'sec sm', '🧹'); x.type = 'button'; x.title = 'Odebrat z telefonu'; x.onclick = async function () { await del(it.id); drawList(); }; r.appendChild(x);
       } else {
         var e = el('button', 'sec sm', '✏️'); e.type = 'button'; e.onclick = function () { openForm(it); }; r.appendChild(e);
-        var d = el('button', 'sec sm', '🗑'); d.type = 'button'; d.onclick = async function () { if (!confirm('Smazat z telefonu?')) return; await del(it.id); drawList(); }; r.appendChild(d);
+        var d = el('button', 'sec sm', '🗑'); d.type = 'button'; d.onclick = async function () { var used = it.type === 'photos' ? (await all()).filter(function (x) { return x.type === 'article' && !x.sent && String(x.d.content || '').indexOf('data-lp="' + it.id + ':') >= 0; }) : []; if (!confirm(used.length ? 'Tyto fotky jsou použité v ' + used.length + ' rozepsaném článku. Smazat je i tak? (Článek pak nepůjde odeslat, dokud je nenahradíš.)' : 'Smazat z telefonu?')) return; await del(it.id); drawList(); }; r.appendChild(d);
       }
       box.appendChild(r);
     });
@@ -354,6 +354,35 @@
     if (tab === 'article') articleForm(box, it); else if (tab === 'photos') photosForm(box, it); else milestoneForm(box, it);
     window.scrollTo(0, 0);
   }
+  function getItem(id) { return tx('readonly', function (st) { return st.get(id); }); }
+  /* výběr z galerie: fotky čekající v telefonu + (když je signál) online galerie */
+  async function openPicker(onPick) {
+    var items = (await all()).filter(function (i) { return i.type === 'photos' && !i.sent; }), chosen = [];
+    var ov = el('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:98;background:rgba(5,8,18,.97);overflow:auto;padding:12px'; document.body.appendChild(ov);
+    var hd = el('div', 'tools'); hd.style.cssText = 'position:sticky;top:0;background:#0b0b1a;padding:8px 0;z-index:2';
+    var okb = el('button', '', 'Vložit vybrané (0)'); okb.type = 'button'; var cl = el('button', 'sec', 'Zavřít'); cl.type = 'button'; hd.appendChild(okb); hd.appendChild(cl); ov.appendChild(hd);
+    function mark(w, ent) { w.onclick = function () { var n = chosen.indexOf(ent); if (n >= 0) { chosen.splice(n, 1); w.style.outline = ''; } else { chosen.push(ent); w.style.outline = '3px solid #ff7a45'; } okb.textContent = 'Vložit vybrané (' + chosen.length + ')'; }; }
+    function grid(title) { ov.appendChild(el('b', '', title)); var g = el('div', 'ph'); g.style.margin = '8px 0 16px'; ov.appendChild(g); return g; }
+    var us = [], g1 = grid('📴 V telefonu (čeká na odeslání)');
+    if (!items.length) g1.appendChild(el('span', 'wx', 'Zatím nic. Přidej fotky v záložce Galerie nebo tlačítkem „📷 Z telefonu".'));
+    items.forEach(function (g) { (g.blobs || []).forEach(function (b, k) { var w = el('div'), im = el('img'); im.src = blobUrl(b.thumb); w.appendChild(im); if (b.folder) { var fb = el('span', 'wx', '📁 ' + b.folder); fb.style.cssText = 'position:absolute;left:2px;bottom:2px;background:rgba(0,0,0,.65);padding:0 4px;border-radius:4px;font-size:10px'; w.appendChild(fb); } mark(w, { kind: 'lp', id: g.id, k: k, blob: b }); g1.appendChild(w); }); });
+    if (navigator.onLine) {
+      var g2 = grid('🌐 Online galerie (posledních 120)'); g2.appendChild(el('span', 'wx', 'Načítám…'));
+      try {
+        var r = await fetch('/api/photos/list?galleryId=main', { headers: token ? auth() : {} }), ls = await r.json(); g2.textContent = '';
+        ls.sort(function (a, b) { return String(b.uploaded).localeCompare(String(a.uploaded)); }).slice(0, 120).forEach(function (x) { var w = el('div'), im = el('img'); im.loading = 'lazy'; im.src = '/api/photos/file?key=' + encodeURIComponent('thumbs/' + x.key); im.onerror = function () { im.onerror = null; im.src = x.url; }; w.appendChild(im); mark(w, { kind: 'url', url: x.url }); g2.appendChild(w); });
+      } catch (e) { g2.textContent = 'Online galerii se nepodařilo načíst.'; }
+    }
+    cl.onclick = function () { ov.remove(); };
+    okb.onclick = function () { ov.remove(); onPick(chosen); };
+  }
+  async function lpUrl(id, k) {
+    var g = await getItem(id); if (!g) throw new Error('Fotka z galerie už v telefonu není (byla smazána?)');
+    g.urls = g.urls || {}; if (g.urls[k]) return g.urls[k];
+    var b = (g.blobs || [])[k]; if (!b) throw new Error('Chybí fotka z galerie v telefonu');
+    b.gid = 'main'; var fin = await finalOf(b); fin.gid = 'main'; g.urls[k] = await uploadBlobs(fin);
+    var cur = await getItem(id); cur.urls = Object.assign(cur.urls || {}, g.urls); await put(cur); return g.urls[k];
+  }
   function articleForm(box, it) {
     var d = it ? it.d : { date: today() }, blobs = it ? (it.blobs || []).slice() : [];
     box.appendChild(el('h2', '', it ? 'Upravit článek' : 'Nový článek'));
@@ -379,24 +408,32 @@
     var ed = el('div'); ed.id = 'oEd'; ed.contentEditable = 'true'; box.appendChild(ed);
     function cmd(label, c, v) { var b = el('button', '', label); b.type = 'button'; b.onmousedown = function (e) { e.preventDefault(); }; b.onclick = function () { ed.focus(); if (c === 'link') { var u = prompt('Adresa odkazu (https://…)'); if (u) document.execCommand('createLink', false, u); } else document.execCommand(c, false, v || null); }; tb.appendChild(b); }
     cmd('B', 'bold'); cmd('I', 'italic'); cmd('H2', 'formatBlock', 'h2'); cmd('❝', 'formatBlock', 'blockquote'); cmd('¶', 'formatBlock', 'p'); cmd('• Seznam', 'insertUnorderedList'); cmd('🔗', 'link'); cmd('↶', 'undo');
-    var pb = el('button', '', '🖼️ Foto'); pb.type = 'button'; tb.appendChild(pb);
+    var pb = el('button', '', '📷 Z telefonu'); pb.type = 'button'; tb.appendChild(pb);
+    var gb2 = el('button', '', '🖼️ Z galerie'); gb2.type = 'button'; tb.appendChild(gb2);
     var fi = el('input'); fi.type = 'file'; fi.accept = 'image/*'; fi.multiple = true; fi.style.display = 'none'; box.appendChild(fi);
     pb.onclick = function () { fi.click(); };
-    function putImg(idx) { var im = el('img'); im.dataset.local = String(idx); im.src = blobUrl(blobs[idx].thumb.size ? blobs[idx].full : blobs[idx].full); return im; }
+    function insImg(im) { ed.focus(); var pe = el('p'); pe.appendChild(im); var sel = window.getSelection(); if (sel.rangeCount && ed.contains(sel.anchorNode)) { var rg = sel.getRangeAt(0); rg.collapse(false); rg.insertNode(pe); } else ed.appendChild(pe); }
+    function lpImg(id, k, blob) { var im = el('img'); im.dataset.lp = id + ':' + k; im.src = blobUrl(blob); return im; }
     fi.onchange = async function () {
-      var ph = await pickPhotos(Array.prototype.slice.call(fi.files)); fi.value = '';
-      ph.forEach(function (p) { blobs.push(p); ed.focus(); var im = putImg(blobs.length - 1); var pe = el('p'); pe.appendChild(im); var sel = window.getSelection(); if (sel.rangeCount && ed.contains(sel.anchorNode)) { var rg = sel.getRangeAt(0); rg.collapse(false); rg.insertNode(pe); } else ed.appendChild(pe);
+      var ph = await pickPhotos(Array.prototype.slice.call(fi.files)); fi.value = ''; if (!ph.length) return;
+      ph.forEach(function (q) { q.folder = ''; });
+      var gid = await put({ type: 'photos', created: Date.now(), d: { folder: '' }, blobs: ph, sent: false, urls: {} });
+      ph.forEach(function (p, k) { insImg(lpImg(gid, k, p.full));
         if (p.lat != null && d.lat == null) { d.lat = p.lat; d.lng = p.lng; geo.textContent = '📍 poloha z fotky (' + d.lat + ', ' + d.lng + ')'; }
         if (p.t && !d.exifDate) { d.exifDate = 1; var dt = new Date(p.t); date.value = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0'); } });
+      msg('📷 Fotky jsou v tvé galerii v telefonu a vložené do článku. Roztřídit a upravit je můžeš v záložce Galerie.', 'ok');
     };
+    gb2.onclick = function () { openPicker(function (sel) { sel.forEach(function (e) { if (e.kind === 'lp') insImg(lpImg(e.id, e.k, e.blob.full)); else { var im = el('img'); im.src = e.url; insImg(im); } }); }); };
     ed.innerHTML = d.content || '';
     Array.prototype.forEach.call(ed.querySelectorAll('img[data-local]'), function (im) { var b = blobs[+im.dataset.local]; if (b) im.src = blobUrl(b.full); });
+    (async function () { var ims = ed.querySelectorAll('img[data-lp]'); for (var q = 0; q < ims.length; q++) { var pr = ims[q].dataset.lp.split(':'), g = await getItem(+pr[0]); if (g) { var bb = (g.blobs || [])[+pr[1]]; if (bb) ims[q].src = blobUrl(bb.full); else if (g.urls && g.urls[pr[1]]) ims[q].src = g.urls[pr[1]]; } } })();
     /* titulní fotka: klepni na fotku z článku */
     box.appendChild(el('label', '', 'Titulní fotka (klepni na tu, kterou chceš; jinak první)'));
-    var cvb = el('div', 'ph'); box.appendChild(cvb); var cvI = d.coverIdx != null ? d.coverIdx : -1;
+    var cvb = el('div', 'ph'); box.appendChild(cvb); var cvK = d.coverKey || (d.coverIdx != null && d.coverIdx >= 0 ? 'lc:' + d.coverIdx : '');
+    function keyOf(im) { return im.dataset.lp ? 'lp:' + im.dataset.lp : im.dataset.local != null ? 'lc:' + im.dataset.local : 'u:' + im.getAttribute('src'); }
     function drawCover() {
-      cvb.textContent = ''; var ims = ed.querySelectorAll('img[data-local]');
-      Array.prototype.forEach.call(ims, function (im, n) { var idx = +im.dataset.local; if (!blobs[idx]) return; var w = el('div'), t = el('img'); t.src = blobUrl(blobs[idx].thumb); if (cvI === idx || (cvI < 0 && n === 0)) t.style.outline = '3px solid #ff7a45'; t.onclick = function () { cvI = idx; drawCover(); }; w.appendChild(t); cvb.appendChild(w); });
+      cvb.textContent = ''; var ims = ed.querySelectorAll('img[data-local],img[data-lp],img[src]');
+      Array.prototype.forEach.call(ims, function (im, n) { if (!im.src) return; var key = keyOf(im), w = el('div'), t = el('img'); t.src = im.src; if (cvK === key || (!cvK && n === 0)) t.style.outline = '3px solid #ff7a45'; t.onclick = function () { cvK = key; drawCover(); }; w.appendChild(t); cvb.appendChild(w); });
       if (!ims.length) cvb.appendChild(el('span', 'wx', 'Zatím žádná fotka v textu.'));
     }
     try { new MutationObserver(function () { clearTimeout(drawCover._t); drawCover._t = setTimeout(drawCover, 400); }).observe(ed, { childList: true, subtree: true }); } catch (e) {} drawCover();
@@ -432,10 +469,10 @@
     box.appendChild(el('p', 'sub', '🎵 Písničku přidáš později v adminu — k odkazům se offline nedostaneš.'));
     formBtns(box, async function () {
       if (!title.value.trim() && !ed.textContent.trim() && !blobs.length) { msg('Napiš aspoň nadpis nebo text.', 'err'); return; }
-      var clone = ed.cloneNode(true); Array.prototype.forEach.call(clone.querySelectorAll('img[data-local]'), function (im) { im.removeAttribute('src'); });
+      var clone = ed.cloneNode(true); Array.prototype.forEach.call(clone.querySelectorAll('img[data-local],img[data-lp]'), function (im) { im.removeAttribute('src'); });
       var used = {}; Array.prototype.forEach.call(clone.querySelectorAll('img[data-local]'), function (im) { used[im.dataset.local] = 1; });
       var rec = it || { type: 'article', created: Date.now() };
-      rec.d = { title: title.value.trim(), sectionId: sec.value, subsectionId: sub.value, date: date.value, place: place.value.trim(), lat: d.lat != null ? d.lat : null, lng: d.lng != null ? d.lng : null, tags: tags.value.trim(), excerpt: exc.value.trim(), takeaway: tk.value.trim(), content: clone.innerHTML, noCover: cnc.checked, coverIdx: cvI, stops: stops.filter(function (x) { return x.place || x.lat != null; }), placeNote: pn.value.trim(), seriesName: serName.value.trim(), seriesPart: parseInt(serPart.value, 10) || 1, status: stat.value, publishAt: sch.value, exifDate: d.exifDate };
+      rec.d = { title: title.value.trim(), sectionId: sec.value, subsectionId: sub.value, date: date.value, place: place.value.trim(), lat: d.lat != null ? d.lat : null, lng: d.lng != null ? d.lng : null, tags: tags.value.trim(), excerpt: exc.value.trim(), takeaway: tk.value.trim(), content: clone.innerHTML, noCover: cnc.checked, coverKey: cvK, stops: stops.filter(function (x) { return x.place || x.lat != null; }), placeNote: pn.value.trim(), seriesName: serName.value.trim(), seriesPart: parseInt(serPart.value, 10) || 1, status: stat.value, publishAt: sch.value, exifDate: d.exifDate };
       rec.blobs = blobs; rec.sent = false; rec.urls = {};
       await put(rec); closeForm(); drawList(); msg('💾 Uloženo v telefonu. Odešleš ho tlačítkem nahoře.', 'ok');
     });
@@ -587,13 +624,14 @@
   async function send() {
     if (sending) return;
     if (!navigator.onLine) { msg('📴 Není signál. Všechno zůstává uložené v telefonu.', 'err'); return; }
-    var items = (await all()).filter(function (i) { return !i.sent; });
+    var ORD = { photos: 0, milestone: 1, article: 2 };
+    var items = (await all()).filter(function (i) { return !i.sent; }).sort(function (a, b) { return ORD[a.type] - ORD[b.type] || a.created - b.created; });
     if (!items.length) { msg('Nic k odeslání.', 'info'); return; }
     if (!token) { showLogin(); return; }
     sending = true; $('sendBtn').disabled = true; var ok = 0;
     try {
       for (var n = 0; n < items.length; n++) {
-        var it = items[n]; msg('⏳ Odesílám ' + (n + 1) + ' z ' + items.length + ' (' + titleOf(it) + ')…', 'info');
+        var it = (await getItem(items[n].id)) || items[n]; msg('⏳ Odesílám ' + (n + 1) + ' z ' + items.length + ' (' + titleOf(it) + ')…', 'info');
         if (it.type === 'photos') { for (var k = 0; k < it.blobs.length; k++) await up(it, k, 'main'); await syncFolders(it); }
         else if (it.type === 'milestone') {
           var ph = []; for (var k2 = 0; k2 < it.blobs.length; k2++) ph.push(await up(it, k2, 'timeline'));
@@ -601,10 +639,16 @@
           it.remote = r.id;
         } else {
           var tmp = document.createElement('div'); tmp.innerHTML = it.d.content; var cover = '';
-          var imgs = tmp.querySelectorAll('img[data-local]');
-          for (var q = 0; q < imgs.length; q++) { var u = await up(it, +imgs[q].dataset.local); imgs[q].src = u; imgs[q].removeAttribute('data-local'); if (!cover) cover = u; }
+          var imgs = tmp.querySelectorAll('img[data-local],img[data-lp]'), kmap = {};
+          for (var q = 0; q < imgs.length; q++) {
+            var im2 = imgs[q], key2, u;
+            if (im2.dataset.lp) { var pr = im2.dataset.lp.split(':'); u = await lpUrl(+pr[0], +pr[1]); key2 = 'lp:' + im2.dataset.lp; im2.removeAttribute('data-lp'); }
+            else { u = await up(it, +im2.dataset.local); key2 = 'lc:' + im2.dataset.local; im2.removeAttribute('data-local'); }
+            im2.src = u; kmap[key2] = u; if (!cover) cover = u;
+          }
+          tmp.querySelectorAll('img[src]').forEach(function (x) { kmap['u:' + x.getAttribute('src')] = x.getAttribute('src'); });
           var tg = String(it.d.tags || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
-          if (it.d.coverIdx != null && it.d.coverIdx >= 0 && it.urls && it.urls[it.d.coverIdx]) cover = it.urls[it.d.coverIdx];
+          var ck = it.d.coverKey || (it.d.coverIdx != null && it.d.coverIdx >= 0 ? 'lc:' + it.d.coverIdx : ''); if (ck && kmap[ck]) cover = kmap[ck]; else if (!cover) { var f1 = tmp.querySelector('img[src]'); if (f1) cover = f1.getAttribute('src'); }
           var stt = it.d.status || (it.d.publish ? 'publish' : 'draft'); if (stt === 'draft' && $('pubAll').checked) stt = 'publish';
           var pa = '';
           if (stt === 'schedule') { var dt = it.d.publishAt ? new Date(it.d.publishAt) : null; if (dt && !isNaN(dt)) pa = dt.toISOString(); else stt = 'draft'; }
