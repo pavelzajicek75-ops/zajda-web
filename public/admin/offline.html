@@ -184,7 +184,7 @@
 
   async function uploadBlobs(ph) {
     var fd = new FormData();
-    fd.append('file', ph.full, ph.base + '.jpg'); fd.append('thumb', ph.thumb, ph.base + '.jpg'); fd.append('galleryId', ph.gid || 'main');
+    fd.append('file', ph.full, ph.base + '.jpg'); if (ph.thumb) fd.append('thumb', ph.thumb, ph.base + '.jpg'); fd.append('galleryId', ph.gid || 'main');
     var r = await fetch('/api/photos/upload', { method: 'POST', headers: auth(), body: fd });
     var j = await r.json().catch(function () { return {}; });
     if (r.status === 401) { var e = new Error('Přihlášení vypršelo — přihlas se znovu.'); e.auth = true; throw e; }
@@ -339,8 +339,8 @@
   }
   /* finální soubor přesně podle nastavení „Velikost a kvalita“ (stejné klíče jako v administraci) */
   async function finalOf(b) {
-    var st = upSettings(), src = b.src || b.full;
-    return { full: await renderEdited(src, null, st.maxRes || 0, st.quality || 0.85), thumb: await renderEdited(src, null, 320, 0.72), base: b.base, gid: b.gid };
+    var st = b.ms ? { maxRes: b.mr == null ? 1600 : b.mr, quality: b.q || 0.85 } : upSettings(), src = b.src || b.full;
+    return { full: await renderEdited(src, null, st.maxRes || 0, st.quality || 0.85), thumb: b.ms ? null : await renderEdited(src, null, 320, 0.72), base: b.ms ? 'timeline-' + Date.now() + '-' + Math.floor(Math.random() * 1000) : b.base, gid: b.gid };
   }
 
   /* ---------- Formulář: ČLÁNEK (jako v adminu, bez písničky) ---------- */
@@ -479,6 +479,75 @@
   }
 
   /* ---------- Formulář: FOTKY ---------- */
+  async function applyEdit(b, edit, ms) { b.src = await renderEdited(b.src || b.full, edit, ms ? 0 : (upSettings().maxRes || 0), 0.95); await previews(b); }
+  function cropModal(b, done, ms) {
+    var ov = el('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(5,8,18,.97);display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px;overflow:auto';
+    var cv = el('canvas'); cv.style.cssText = 'max-width:100%;touch-action:none;border-radius:8px'; var bar = el('div', 'tools'); bar.style.justifyContent = 'center';
+    ov.appendChild(el('b', '', ms ? '📷 Úprava fotky milníku — ořez, jas, sytost' : '✂️ Ořez a vylepšení — táhni prstem po fotce')); ov.appendChild(cv); ov.appendChild(bar); document.body.appendChild(ov);
+    var img = new Image(), auto = false, asp = 0, rc = null, sc = 1, st0 = null, F = { exposure: 0, contrast: 0, saturation: 0, vibrance: 0, shadows: 0, highlights: 0, blackPoint: 0, whitePoint: 255, temp: 0, vignette: 0, sharpen: 0 };
+    img.onload = function () { sc = Math.min(1, (window.innerWidth - 20) / img.naturalWidth, (window.innerHeight * 0.6) / img.naturalHeight); cv.width = Math.round(img.naturalWidth * sc); cv.height = Math.round(img.naturalHeight * sc); paint(); };
+    var prevUrl = URL.createObjectURL(b.full); img.src = prevUrl;
+    function paint() {
+      var x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height); x.drawImage(img, 0, 0, cv.width, cv.height);
+      if (auto) autoLevels(x, cv.width, cv.height);
+      applyFilters(x, cv.width, cv.height, F);
+      if (rc) { x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(0, 0, cv.width, rc.y); x.fillRect(0, rc.y + rc.h, cv.width, cv.height - rc.y - rc.h); x.fillRect(0, rc.y, rc.x, rc.h); x.fillRect(rc.x + rc.w, rc.y, cv.width - rc.x - rc.w, rc.h); x.strokeStyle = '#ff7a45'; x.lineWidth = 2; x.strokeRect(rc.x, rc.y, rc.w, rc.h); x.fillStyle = '#ff7a45'; [[rc.x, rc.y], [rc.x + rc.w, rc.y], [rc.x, rc.y + rc.h], [rc.x + rc.w, rc.y + rc.h]].forEach(function (q) { x.fillRect(q[0] - 7, q[1] - 7, 14, 14); }); x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 1; x.beginPath(); x.moveTo(rc.x + rc.w / 3, rc.y); x.lineTo(rc.x + rc.w / 3, rc.y + rc.h); x.moveTo(rc.x + rc.w * 2 / 3, rc.y); x.lineTo(rc.x + rc.w * 2 / 3, rc.y + rc.h); x.moveTo(rc.x, rc.y + rc.h / 3); x.lineTo(rc.x + rc.w, rc.y + rc.h / 3); x.moveTo(rc.x, rc.y + rc.h * 2 / 3); x.lineTo(rc.x + rc.w, rc.y + rc.h * 2 / 3); x.stroke(); }
+    }
+    function pt(e) { var r = cv.getBoundingClientRect(); return { x: Math.max(0, Math.min(cv.width, (e.clientX - r.left) * cv.width / r.width)), y: Math.max(0, Math.min(cv.height, (e.clientY - r.top) * cv.height / r.height)) }; }
+    var mode = '', anc = null, orig = null, HS = 30;
+    function fitAsp(v) {                       // největší obdélník daného poměru, vycentrovaný (90 % fotky)
+      var W = cv.width * 0.9, H = cv.height * 0.9, w = W, h = v ? w / v : H * 0.8;
+      if (!v) { w = W * 0.85; h = H * 0.85; } else if (h > H) { h = H; w = h * v; }
+      rc = { x: (cv.width - w) / 2, y: (cv.height - h) / 2, w: w, h: h };
+    }
+    function clampRc() { rc.w = Math.max(24, Math.min(cv.width, rc.w)); rc.h = Math.max(24, Math.min(cv.height, rc.h)); rc.x = Math.max(0, Math.min(cv.width - rc.w, rc.x)); rc.y = Math.max(0, Math.min(cv.height - rc.h, rc.y)); }
+    function corner(p) { if (!rc) return ''; var cs = { tl: [rc.x, rc.y], tr: [rc.x + rc.w, rc.y], bl: [rc.x, rc.y + rc.h], br: [rc.x + rc.w, rc.y + rc.h] }; for (var k in cs) if (Math.abs(p.x - cs[k][0]) < HS && Math.abs(p.y - cs[k][1]) < HS) return k; return ''; }
+    cv.onpointerdown = function (e) {
+      cv.setPointerCapture(e.pointerId); anc = pt(e); orig = rc ? { x: rc.x, y: rc.y, w: rc.w, h: rc.h } : null;
+      var c = corner(anc);
+      if (c) mode = c; else if (rc && anc.x > rc.x && anc.x < rc.x + rc.w && anc.y > rc.y && anc.y < rc.y + rc.h) mode = 'move'; else { mode = 'new'; rc = { x: anc.x, y: anc.y, w: 0, h: 0 }; orig = null; }
+    };
+    cv.onpointermove = function (e) {
+      if (!mode) return; var p = pt(e), dx = p.x - anc.x, dy = p.y - anc.y;
+      if (mode === 'move') { rc.x = orig.x + dx; rc.y = orig.y + dy; clampRc(); }
+      else if (mode === 'new') { var w = p.x - anc.x, h = p.y - anc.y; if (asp) h = (h < 0 ? -1 : 1) * Math.abs(w) / asp; var x2 = anc.x + w, y2 = anc.y + h;
+        if (asp) { var maxW = (w < 0 ? anc.x : cv.width - anc.x), maxH = (h < 0 ? anc.y : cv.height - anc.y), k = Math.min(1, maxW / Math.max(1, Math.abs(w)), maxH / Math.max(1, Math.abs(h))); w *= k; h *= k; x2 = anc.x + w; y2 = anc.y + h; }
+        rc = { x: Math.min(anc.x, x2), y: Math.min(anc.y, y2), w: Math.abs(w), h: Math.abs(h) }; }
+      else {                                     // tažení rohu: protější roh zůstává
+        var fx = mode[1] === 'l' ? orig.x + orig.w : orig.x, fy = mode[0] === 't' ? orig.y + orig.h : orig.y, nw = Math.abs(p.x - fx), nh = Math.abs(p.y - fy);
+        if (asp) { if (nw / asp > nh) nh = nw / asp; else nw = nh * asp; var mx = (p.x < fx ? fx : cv.width - fx), my = (p.y < fy ? fy : cv.height - fy), k2 = Math.min(1, mx / nw, my / nh); nw *= k2; nh *= k2; }
+        rc = { x: p.x < fx ? fx - nw : fx, y: p.y < fy ? fy - nh : fy, w: nw, h: nh }; }
+      paint();
+    };
+    cv.onpointerup = cv.onpointercancel = function () { mode = ''; if (rc && (rc.w < 16 || rc.h < 16)) rc = null; paint(); };
+    function bt(label, fn, cls) { var q = el('button', cls || 'sec sm', label); q.type = 'button'; q.onclick = fn; bar.appendChild(q); return q; }
+    (ms ? [['Bez ořezu', -1], ['Volný', 0], ['1:1', 1], ['4:3', 4 / 3], ['3:4', 3 / 4], ['16:9', 16 / 9]] : [['Volný', 0], ['1:1', 1], ['4:3', 4 / 3], ['3:2', 3 / 2], ['16:9', 16 / 9], ['3:4', 3 / 4]]).forEach(function (a) { var ab0 = bt(a[0], function () { if (a[1] < 0) { asp = 0; rc = null; } else { asp = a[1]; fitAsp(asp); } Array.prototype.forEach.call(bar.querySelectorAll('[data-asp]'), function (q) { q.style.outline = ''; }); ab0.style.outline = '2px solid #ff7a45'; paint(); }); ab0.dataset.asp = '1'; });
+    bt('Celá fotka', function () { rc = null; paint(); });
+    var SL = ms ? [['exposure', 'Jas', -60, 60], ['saturation', 'Sytost', -100, 100]] : [['exposure', 'Expozice', -100, 100], ['contrast', 'Kontrast', -100, 100], ['shadows', 'Stíny', -100, 100], ['highlights', 'Světla', -100, 100], ['temp', 'Teplota', -100, 100], ['saturation', 'Sytost', -100, 100], ['vibrance', 'Živost', -100, 100], ['vignette', 'Vinětace', 0, 100], ['sharpen', 'Doostření', 0, 100]], sliders = {}, pt2 = null;
+    var pr = ms ? [] : cget('ofPresets', []);
+    var pw = el('div'); pw.style.cssText = 'width:100%;max-width:520px'; ov.insertBefore(pw, bar);
+    if (pr.length) { var ps = el('select'); var p0 = el('option', '', '⭐ Předvolba z administrace…'); p0.value = ''; ps.appendChild(p0); pr.forEach(function (x, n) { var o = el('option', '', x.name); o.value = String(n); ps.appendChild(o); }); ps.onchange = function () { if (ps.value === '') return; var fl = pr[+ps.value].filters || {}; Object.keys(F).forEach(function (k) { F[k] = fl[k] != null ? +fl[k] : (k === 'whitePoint' ? 255 : 0); if (sliders[k]) sliders[k].value = F[k]; }); paint(); }; pw.appendChild(ps); }
+    SL.forEach(function (a) { var row = el('div'); row.style.cssText = 'display:grid;grid-template-columns:92px 1fr 36px;gap:8px;align-items:center;margin-top:4px;font-size:13px'; var lb = el('span', '', a[1]), rg = el('input'); rg.type = 'range'; rg.min = a[2]; rg.max = a[3]; rg.value = 0; rg.style.cssText = 'padding:0;min-height:28px'; var vl = el('span', '', '0'); rg.oninput = function () { F[a[0]] = +rg.value; vl.textContent = rg.value; clearTimeout(pt2); pt2 = setTimeout(paint, 40); }; rg.ondblclick = function () { rg.value = 0; rg.oninput(); }; sliders[a[0]] = rg; row.appendChild(lb); row.appendChild(rg); row.appendChild(vl); pw.appendChild(row); });
+    if (!ms) { var ab = bt('✨ Auto vylepšení: vyp', function () { auto = !auto; ab.textContent = '✨ Auto vylepšení: ' + (auto ? 'zap' : 'vyp'); paint(); }); }
+    if (ms) { [['⟲ Otočit', 3], ['⟳ Otočit', 1]].forEach(function (a) { bt(a[0], async function () { try { await applyEdit(b, { rot: a[1] }, true); } catch (e) {} URL.revokeObjectURL(prevUrl); ov.remove(); cropModal(b, done, true); }); }); }
+    var qs, rs, hint;
+    if (ms) {
+      var qr = el('div', 'row'); qr.style.marginTop = '8px'; pw.appendChild(qr);
+      var q1 = el('div'), r1 = el('div'); qr.appendChild(q1); qr.appendChild(r1); q1.appendChild(el('label', '', 'Kvalita')); r1.appendChild(el('label', '', 'Max. rozlišení'));
+      qs = el('select'); [['0.6', 'Nízká (nejmenší soubor)'], ['0.75', 'Nižší'], ['0.85', 'Střední'], ['0.95', 'Vysoká']].forEach(function (o) { var op = el('option', '', o[1]); op.value = o[0]; qs.appendChild(op); }); qs.value = String(b.q || 0.85); q1.appendChild(qs);
+      rs = el('select'); [['800', '800 px'], ['1200', '1200 px'], ['1600', '1600 px'], ['2000', '2000 px'], ['0', 'Originál']].forEach(function (o) { var op = el('option', '', o[1]); op.value = o[0]; rs.appendChild(op); }); rs.value = String(b.mr == null ? 1600 : b.mr); r1.appendChild(rs);
+      hint = el('p', 'sub'); hint.style.textAlign = 'center'; pw.appendChild(hint);
+      var et = null;
+      var est = function () { clearTimeout(et); et = setTimeout(async function () { try { var sd = await bmpOf(b.src || b.full, false), sw = sd.width || sd.naturalWidth, sh = sd.height || sd.naturalHeight, cr = rc ? { x: rc.x / cv.width, y: rc.y / cv.height, w: rc.w / cv.width, h: rc.h / cv.height, asp: asp || 0 } : null, mr = parseInt(rs.value, 10) || 0, dw = Math.round(sw * (cr ? cr.w : 1)), dh = Math.round(sh * (cr ? cr.h : 1)); if (mr && Math.max(dw, dh) > mr) { var kk = mr / Math.max(dw, dh); dw = Math.round(dw * kk); dh = Math.round(dh * kk); } var bl = await renderEdited(b.src || b.full, { crop: cr, f: F }, mr, parseFloat(qs.value)); hint.textContent = 'Výsledek přibližně ' + dw + '×' + dh + ' px · ~' + (bl.size < 1048576 ? Math.round(bl.size / 1024) + ' KB' : (bl.size / 1048576).toFixed(1) + ' MB'); } catch (e) {} }, 350); };
+      qs.onchange = est; rs.onchange = est; cv.addEventListener('pointerup', est); pw.addEventListener('input', est); est();
+    }
+    var ok = bt('✔ Použít', async function () {
+      ok.disabled = true; var cr = rc ? { x: rc.x / cv.width, y: rc.y / cv.height, w: rc.w / cv.width, h: rc.h / cv.height, asp: asp || 0 } : null;
+      try { await applyEdit(b, { crop: cr, auto: auto, f: F }, ms); if (ms) { b.q = parseFloat(qs.value) || 0.85; b.mr = parseInt(rs.value, 10) || 0; } } catch (e) { msg('❌ Úprava se nepovedla.', 'err'); }
+      URL.revokeObjectURL(prevUrl); ov.remove(); done();
+    }, ''); bt('Zrušit', function () { URL.revokeObjectURL(prevUrl); ov.remove(); });
+  }
+
   function photosForm(box, it) {
     var blobs = it ? (it.blobs || []).slice() : [];
     box.appendChild(el('h2', '', 'Fotky do galerie'));
@@ -499,62 +568,6 @@
     var fi = fld(box, 'Fotky z galerie telefonu (i víc najednou)', inp('file')); fi.accept = 'image/*'; fi.multiple = true;
     box.appendChild(el('p', 'sub', 'Složky se načtou z tvé administrace (🔄 Aktualizovat). U každé fotky vybereš složku, můžeš ji ořezat, vylepšit, otočit nebo odebrat. Nahraje se to přesně tak, jak to tady nastavíš.'));
     var th = el('div'); box.appendChild(th);
-    async function applyEdit(b, edit) { b.src = await renderEdited(b.src || b.full, edit, upSettings().maxRes || 0, 0.95); await previews(b); }
-    function cropModal(b, done) {
-      var ov = el('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(5,8,18,.97);display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px;overflow:auto';
-      var cv = el('canvas'); cv.style.cssText = 'max-width:100%;touch-action:none;border-radius:8px'; var bar = el('div', 'tools'); bar.style.justifyContent = 'center';
-      ov.appendChild(el('b', '', '✂️ Ořez a vylepšení — táhni prstem po fotce')); ov.appendChild(cv); ov.appendChild(bar); document.body.appendChild(ov);
-      var img = new Image(), auto = false, asp = 0, rc = null, sc = 1, st0 = null, F = { exposure: 0, contrast: 0, saturation: 0, vibrance: 0, shadows: 0, highlights: 0, blackPoint: 0, whitePoint: 255, temp: 0, vignette: 0, sharpen: 0 };
-      img.onload = function () { sc = Math.min(1, (window.innerWidth - 20) / img.naturalWidth, (window.innerHeight * 0.6) / img.naturalHeight); cv.width = Math.round(img.naturalWidth * sc); cv.height = Math.round(img.naturalHeight * sc); paint(); };
-      var prevUrl = URL.createObjectURL(b.full); img.src = prevUrl;
-      function paint() {
-        var x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height); x.drawImage(img, 0, 0, cv.width, cv.height);
-        if (auto) autoLevels(x, cv.width, cv.height);
-        applyFilters(x, cv.width, cv.height, F);
-        if (rc) { x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(0, 0, cv.width, rc.y); x.fillRect(0, rc.y + rc.h, cv.width, cv.height - rc.y - rc.h); x.fillRect(0, rc.y, rc.x, rc.h); x.fillRect(rc.x + rc.w, rc.y, cv.width - rc.x - rc.w, rc.h); x.strokeStyle = '#ff7a45'; x.lineWidth = 2; x.strokeRect(rc.x, rc.y, rc.w, rc.h); x.fillStyle = '#ff7a45'; [[rc.x, rc.y], [rc.x + rc.w, rc.y], [rc.x, rc.y + rc.h], [rc.x + rc.w, rc.y + rc.h]].forEach(function (q) { x.fillRect(q[0] - 7, q[1] - 7, 14, 14); }); x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 1; x.beginPath(); x.moveTo(rc.x + rc.w / 3, rc.y); x.lineTo(rc.x + rc.w / 3, rc.y + rc.h); x.moveTo(rc.x + rc.w * 2 / 3, rc.y); x.lineTo(rc.x + rc.w * 2 / 3, rc.y + rc.h); x.moveTo(rc.x, rc.y + rc.h / 3); x.lineTo(rc.x + rc.w, rc.y + rc.h / 3); x.moveTo(rc.x, rc.y + rc.h * 2 / 3); x.lineTo(rc.x + rc.w, rc.y + rc.h * 2 / 3); x.stroke(); }
-      }
-      function pt(e) { var r = cv.getBoundingClientRect(); return { x: Math.max(0, Math.min(cv.width, (e.clientX - r.left) * cv.width / r.width)), y: Math.max(0, Math.min(cv.height, (e.clientY - r.top) * cv.height / r.height)) }; }
-      var mode = '', anc = null, orig = null, HS = 30;
-      function fitAsp(v) {                       // největší obdélník daného poměru, vycentrovaný (90 % fotky)
-        var W = cv.width * 0.9, H = cv.height * 0.9, w = W, h = v ? w / v : H * 0.8;
-        if (!v) { w = W * 0.85; h = H * 0.85; } else if (h > H) { h = H; w = h * v; }
-        rc = { x: (cv.width - w) / 2, y: (cv.height - h) / 2, w: w, h: h };
-      }
-      function clampRc() { rc.w = Math.max(24, Math.min(cv.width, rc.w)); rc.h = Math.max(24, Math.min(cv.height, rc.h)); rc.x = Math.max(0, Math.min(cv.width - rc.w, rc.x)); rc.y = Math.max(0, Math.min(cv.height - rc.h, rc.y)); }
-      function corner(p) { if (!rc) return ''; var cs = { tl: [rc.x, rc.y], tr: [rc.x + rc.w, rc.y], bl: [rc.x, rc.y + rc.h], br: [rc.x + rc.w, rc.y + rc.h] }; for (var k in cs) if (Math.abs(p.x - cs[k][0]) < HS && Math.abs(p.y - cs[k][1]) < HS) return k; return ''; }
-      cv.onpointerdown = function (e) {
-        cv.setPointerCapture(e.pointerId); anc = pt(e); orig = rc ? { x: rc.x, y: rc.y, w: rc.w, h: rc.h } : null;
-        var c = corner(anc);
-        if (c) mode = c; else if (rc && anc.x > rc.x && anc.x < rc.x + rc.w && anc.y > rc.y && anc.y < rc.y + rc.h) mode = 'move'; else { mode = 'new'; rc = { x: anc.x, y: anc.y, w: 0, h: 0 }; orig = null; }
-      };
-      cv.onpointermove = function (e) {
-        if (!mode) return; var p = pt(e), dx = p.x - anc.x, dy = p.y - anc.y;
-        if (mode === 'move') { rc.x = orig.x + dx; rc.y = orig.y + dy; clampRc(); }
-        else if (mode === 'new') { var w = p.x - anc.x, h = p.y - anc.y; if (asp) h = (h < 0 ? -1 : 1) * Math.abs(w) / asp; var x2 = anc.x + w, y2 = anc.y + h;
-          if (asp) { var maxW = (w < 0 ? anc.x : cv.width - anc.x), maxH = (h < 0 ? anc.y : cv.height - anc.y), k = Math.min(1, maxW / Math.max(1, Math.abs(w)), maxH / Math.max(1, Math.abs(h))); w *= k; h *= k; x2 = anc.x + w; y2 = anc.y + h; }
-          rc = { x: Math.min(anc.x, x2), y: Math.min(anc.y, y2), w: Math.abs(w), h: Math.abs(h) }; }
-        else {                                     // tažení rohu: protější roh zůstává
-          var fx = mode[1] === 'l' ? orig.x + orig.w : orig.x, fy = mode[0] === 't' ? orig.y + orig.h : orig.y, nw = Math.abs(p.x - fx), nh = Math.abs(p.y - fy);
-          if (asp) { if (nw / asp > nh) nh = nw / asp; else nw = nh * asp; var mx = (p.x < fx ? fx : cv.width - fx), my = (p.y < fy ? fy : cv.height - fy), k2 = Math.min(1, mx / nw, my / nh); nw *= k2; nh *= k2; }
-          rc = { x: p.x < fx ? fx - nw : fx, y: p.y < fy ? fy - nh : fy, w: nw, h: nh }; }
-        paint();
-      };
-      cv.onpointerup = cv.onpointercancel = function () { mode = ''; if (rc && (rc.w < 16 || rc.h < 16)) rc = null; paint(); };
-      function bt(label, fn, cls) { var q = el('button', cls || 'sec sm', label); q.type = 'button'; q.onclick = fn; bar.appendChild(q); return q; }
-      [['Volný', 0], ['1:1', 1], ['4:3', 4 / 3], ['3:2', 3 / 2], ['16:9', 16 / 9], ['3:4', 3 / 4]].forEach(function (a) { var ab0 = bt(a[0], function () { asp = a[1]; fitAsp(asp); Array.prototype.forEach.call(bar.querySelectorAll('[data-asp]'), function (q) { q.style.outline = ''; }); ab0.style.outline = '2px solid #ff7a45'; paint(); }); ab0.dataset.asp = '1'; });
-      bt('Celá fotka', function () { rc = null; paint(); });
-      var SL = [['exposure', 'Expozice', -100, 100], ['contrast', 'Kontrast', -100, 100], ['shadows', 'Stíny', -100, 100], ['highlights', 'Světla', -100, 100], ['temp', 'Teplota', -100, 100], ['saturation', 'Sytost', -100, 100], ['vibrance', 'Živost', -100, 100], ['vignette', 'Vinětace', 0, 100], ['sharpen', 'Doostření', 0, 100]], sliders = {}, pt2 = null;
-      var pr = cget('ofPresets', []);
-      var pw = el('div'); pw.style.cssText = 'width:100%;max-width:520px'; ov.insertBefore(pw, bar);
-      if (pr.length) { var ps = el('select'); var p0 = el('option', '', '⭐ Předvolba z administrace…'); p0.value = ''; ps.appendChild(p0); pr.forEach(function (x, n) { var o = el('option', '', x.name); o.value = String(n); ps.appendChild(o); }); ps.onchange = function () { if (ps.value === '') return; var fl = pr[+ps.value].filters || {}; Object.keys(F).forEach(function (k) { F[k] = fl[k] != null ? +fl[k] : (k === 'whitePoint' ? 255 : 0); if (sliders[k]) sliders[k].value = F[k]; }); paint(); }; pw.appendChild(ps); }
-      SL.forEach(function (a) { var row = el('div'); row.style.cssText = 'display:grid;grid-template-columns:92px 1fr 36px;gap:8px;align-items:center;margin-top:4px;font-size:13px'; var lb = el('span', '', a[1]), rg = el('input'); rg.type = 'range'; rg.min = a[2]; rg.max = a[3]; rg.value = 0; rg.style.cssText = 'padding:0;min-height:28px'; var vl = el('span', '', '0'); rg.oninput = function () { F[a[0]] = +rg.value; vl.textContent = rg.value; clearTimeout(pt2); pt2 = setTimeout(paint, 40); }; rg.ondblclick = function () { rg.value = 0; rg.oninput(); }; sliders[a[0]] = rg; row.appendChild(lb); row.appendChild(rg); row.appendChild(vl); pw.appendChild(row); });
-      var ab = bt('✨ Auto vylepšení: vyp', function () { auto = !auto; ab.textContent = '✨ Auto vylepšení: ' + (auto ? 'zap' : 'vyp'); paint(); });
-      var ok = bt('✔ Použít', async function () {
-        ok.disabled = true; var cr = rc ? { x: rc.x / cv.width, y: rc.y / cv.height, w: rc.w / cv.width, h: rc.h / cv.height, asp: asp || 0 } : null;
-        try { await applyEdit(b, { crop: cr, auto: auto, f: F }); } catch (e) { msg('❌ Úprava se nepovedla.', 'err'); }
-        URL.revokeObjectURL(prevUrl); ov.remove(); done();
-      }, ''); bt('Zrušit', function () { URL.revokeObjectURL(prevUrl); ov.remove(); });
-    }
     function draw() {
       th.textContent = '';
       blobs.forEach(function (b, k) {
@@ -583,10 +596,35 @@
     box.appendChild(el('h2', '', it ? 'Upravit milník' : 'Nový milník'));
     var date = fld(box, 'Datum', inp('date', d.date || today())), title = fld(box, 'Název', inp('text', d.title, 'Název milníku'));
     var txt = fld(box, 'Text', el('textarea')); txt.value = d.text || ''; txt.style.minHeight = '120px';
-    var fi = fld(box, 'Fotky (max 3)', inp('file')); fi.accept = 'image/*'; fi.multiple = true;
-    var th = el('div', 'ph'); box.appendChild(th);
-    function draw() { th.textContent = ''; blobs.forEach(function (b, k) { var w = el('div'), im = el('img'); im.src = blobUrl(b.thumb); w.appendChild(im); var x = el('b', '', '×'); x.onclick = function () { blobs.splice(k, 1); draw(); }; w.appendChild(x); th.appendChild(w); }); }
-    draw(); fi.onchange = async function () { var p = await pickPhotos(Array.prototype.slice.call(fi.files)); fi.value = ''; blobs = blobs.concat(p).slice(0, 3); draw(); };
+    box.appendChild(el('label', '', 'Fotky (max 3) — jako v administraci: z telefonu, vyfotit, nebo z galerie'));
+    var mbar = el('div', 'tools'); box.appendChild(mbar);
+    var fi = el('input'); fi.type = 'file'; fi.accept = 'image/*'; fi.multiple = true; fi.style.display = 'none'; box.appendChild(fi);
+    var fc = el('input'); fc.type = 'file'; fc.accept = 'image/*'; fc.setAttribute('capture', 'environment'); fc.style.display = 'none'; box.appendChild(fc);
+    function mb(label, fn) { var q = el('button', 'sec sm', label); q.type = 'button'; q.onclick = fn; mbar.appendChild(q); }
+    mb('📁 Z telefonu', function () { fi.click(); }); mb('📷 Vyfotit', function () { fc.click(); });
+    mb('🖼️ Z galerie', function () { openPicker(function (sel) { sel.forEach(function (e) { if (blobs.length >= 3) return; if (e.kind === 'lp') blobs.push({ src: e.blob.src, full: e.blob.full, thumb: e.blob.thumb, base: 'timeline', lat: e.blob.lat, lng: e.blob.lng, ms: true, q: 0.85, mr: 1600 }); else blobs.push({ url: e.url }); }); draw(); }); });
+    var th = el('div'); box.appendChild(th);
+    function draw() {
+      th.textContent = '';
+      blobs.forEach(function (b, k) {
+        var c = el('div', 'it'), im = el('img'); im.src = b.url ? b.url : blobUrl(b.thumb); im.style.cssText = 'width:84px;height:84px;object-fit:cover;border-radius:9px;flex:none'; c.appendChild(im);
+        var t = el('div', 't'); t.style.cssText = 'display:flex;flex-direction:column;gap:6px';
+        t.appendChild(el('small', '', b.url ? 'Fotka z online galerie' : 'Fotka v telefonu · ' + (b.mr === 0 ? 'originál' : (b.mr || 1600) + ' px') + ' · ' + Math.round((b.q || 0.85) * 100) + ' %'));
+        var tl = el('div', 'tools'); tl.style.marginTop = '0';
+        if (!b.url) { var e1 = el('button', 'sec sm', '✏️ Upravit'); e1.type = 'button'; e1.onclick = function () { cropModal(b, draw, true); }; tl.appendChild(e1); }
+        var x = el('button', 'sec sm', '🗑'); x.type = 'button'; x.onclick = function () { blobs.splice(k, 1); draw(); }; tl.appendChild(x);
+        t.appendChild(tl); c.appendChild(t); th.appendChild(c);
+      });
+    }
+    async function addFiles(files) {
+      var room = 3 - blobs.length; if (room <= 0) { msg('Milník může mít max. 3 fotky.', 'info'); return; }
+      var ph = await pickPhotos(files.slice(0, room)); ph.forEach(function (q) { q.ms = true; q.q = 0.85; q.mr = 1600; q.base = 'timeline'; });
+      blobs = blobs.concat(ph); draw();
+      if (ph.length) cropModal(ph[0], draw, true);     // jako online: po výběru se hned otevře úprava fotky
+    }
+    fi.onchange = function () { var f = Array.prototype.slice.call(fi.files); fi.value = ''; addFiles(f); };
+    fc.onchange = function () { var f = Array.prototype.slice.call(fc.files); fc.value = ''; addFiles(f); };
+    draw();
     var la = fld(box, 'Propojit s článkem na webu (nepovinné)', el('select')); opts(la, lists.arts, 'id', function (x) { return x.title || x.id; }, '(žádný)'); la.value = d.linkedArticleId || '';
     box.appendChild(el('p', 'sub', '🎵 Písničku přidáš později v adminu.'));
     formBtns(box, async function () {
@@ -634,7 +672,7 @@
         var it = (await getItem(items[n].id)) || items[n]; msg('⏳ Odesílám ' + (n + 1) + ' z ' + items.length + ' (' + titleOf(it) + ')…', 'info');
         if (it.type === 'photos') { for (var k = 0; k < it.blobs.length; k++) await up(it, k, 'main'); await syncFolders(it); }
         else if (it.type === 'milestone') {
-          var ph = []; for (var k2 = 0; k2 < it.blobs.length; k2++) ph.push(await up(it, k2, 'timeline'));
+          var ph = []; for (var k2 = 0; k2 < it.blobs.length; k2++) ph.push(it.blobs[k2].url ? it.blobs[k2].url : await up(it, k2, 'timeline'));
           var r = await api('/api/timeline/create', 'POST', { date: it.d.date, title: it.d.title, text: it.d.text, photos: ph, linkedArticleId: it.d.linkedArticleId });
           it.remote = r.id;
         } else {
