@@ -51,17 +51,24 @@
     #oEd img { max-width: 100%; border-radius: 8px; display: block; margin: 8px 0; } #oEd h2 { font-size: 20px; } #oEd blockquote { border-left: 3px solid var(--ember); margin: 8px 0; padding-left: 12px; color: var(--mute); }
     .it { display: flex; gap: 10px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin-top: 10px; }
     .it .t { flex: 1; min-width: 0; } .it .t b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .it small { color: var(--mute); }
-    .it.sent { opacity: .6; }
+    .it.sent { opacity: .6; } .it.bad { border-color: #f87171; }
+    .gh { font-size: 14px; color: var(--mute); margin: 18px 0 0; font-weight: 700; }
+    .pb { height: 8px; background: var(--line); border-radius: 6px; overflow: hidden; margin-top: 8px; } .pb i { display: block; height: 100%; background: var(--ember); width: 0; transition: width .3s; }
+    .tabs button { padding: 6px 4px; font-size: 13px; }
+    details.card summary { list-style: none; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; } .chips button { min-height: 30px; padding: 2px 10px; font-size: 13px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
   </style>
 </head>
 <body>
 <main>
   <div class="bar">
     <b style="font-size:19px">✍️ Tvořit offline</b> <span class="wx" id="net"></span>
-    <div class="tabs"><button type="button" data-tab="article" class="on">📝 Články</button><button type="button" data-tab="photos">🖼️ Galerie</button><button type="button" data-tab="milestone">🌌 Milníky</button></div>
+    <div class="tabs"><button type="button" data-tab="article" class="on">📝 Články</button><button type="button" data-tab="photos">🖼️ Galerie</button><button type="button" data-tab="milestone">🌌 Milníky</button><button type="button" data-tab="tools">🧰 Nástroje</button></div>
     <div class="row" style="margin-top:6px"><button type="button" class="sec" id="updBtn">🔄 Aktualizovat</button><button type="button" id="sendBtn">📤 Odeslat na web</button></div>
     <label style="display:flex;gap:8px;align-items:center;font-weight:500;margin:8px 0 0"><input type="checkbox" id="pubAll" style="width:auto"> Odeslané články rovnou zveřejnit (jinak koncepty)</label>
     <div class="wx" id="updInfo" style="margin-top:4px"></div>
+    <div id="sum" style="margin-top:6px;font-size:14px"></div>
+    <div id="prog" style="display:none;margin-top:6px"><div class="pb"><i></i></div><div class="wx"></div></div>
     <details style="margin-top:6px"><summary style="cursor:pointer;color:var(--mute);font-size:14px">⚙️ Velikost a kvalita fotek (stejné jako v administraci)</summary>
       <div class="row"><div><label for="usRes">Rozlišení (delší strana)</label><select id="usRes"><option value="1000">1000 px</option><option value="2000">2000 px</option><option value="4000">4000 px</option><option value="0">Originál</option></select></div>
       <div><label for="usQ">Kvalita</label><select id="usQ"><option value="0.7">70 %</option><option value="0.85">85 %</option><option value="0.95">95 %</option><option value="0.99">99 %</option></select></div></div>
@@ -76,6 +83,8 @@
     <button type="button" id="lgBtn" style="margin-top:10px;width:100%">Přihlásit a odeslat</button>
   </div>
   <div class="msg" id="msg"></div>
+  <datalist id="dlPlaces"></datalist>
+  <div class="card" id="report" style="display:none;border-color:var(--ok)"></div>
   <div id="list"></div>
   <div id="form" style="display:none"></div>
   <p class="sub" style="margin-top:24px"><a href="/admin/index.html">Administrace</a></p>
@@ -199,7 +208,8 @@
   function cget(k, d) { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (e) { return d; } }
   function allFolders() { var l = cget('ofFolders', []).concat(cget('ofNewFolders', [])), seen = {}; return l.filter(function (f) { if (!f || seen[f]) return false; seen[f] = 1; return true; }); }
   function realGals() { return [{ id: 'main', title: '🖼️ Hlavní galerie (záložka Galerie v adminu)' }, { id: 'timeline', title: '🌌 Fotky milníků' }]; }
-  function loadLists() { lists.secs = cget('ofSecs', []); lists.subs = cget('ofSubs', {}); lists.gals = realGals().concat(cget('ofCustomGals', [])); lists.arts = cget('ofArts', []); }
+  function fillPlaces() { var dl = $('dlPlaces'); if (!dl) return; dl.textContent = ''; cget('ofPlaces', []).slice(0, 150).forEach(function (x) { var o = el('option'); o.value = x; dl.appendChild(o); }); }
+  function loadLists() { fillPlaces();  lists.secs = cget('ofSecs', []); lists.subs = cget('ofSubs', {}); lists.gals = realGals().concat(cget('ofCustomGals', [])); lists.arts = cget('ofArts', []); }
   async function getj(u) { var r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); }
   async function refresh(quiet) {
     if (!navigator.onLine) { if (!quiet) msg('📴 Bez signálu — aktualizovat jde jen online.', 'err'); return false; }
@@ -212,7 +222,11 @@
       step = 'články'; if (!quiet) msg('⏳ Aktualizuju: články…', 'info');
       var arts = await getj('/api/articles/list');
       localStorage.setItem('ofSecs', JSON.stringify(secs)); localStorage.setItem('ofSubs', JSON.stringify(subs));
-      if (Array.isArray(arts)) localStorage.setItem('ofArts', JSON.stringify(arts.slice(0, 300).map(function (x) { return { id: x.id, title: x.title }; })));
+      if (Array.isArray(arts)) {
+        localStorage.setItem('ofArts', JSON.stringify(arts.slice(0, 300).map(function (x) { return { id: x.id, title: x.title }; })));
+        var tc = {}, pc = {}; arts.forEach(function (x) { (Array.isArray(x.tags) ? x.tags : []).forEach(function (t) { if (t) tc[t] = (tc[t] || 0) + 1; }); if (x.place) pc[x.place] = (pc[x.place] || 0) + 1; (x.stops || []).forEach(function (s0) { if (s0 && s0.place) pc[s0.place] = (pc[s0.place] || 0) + 1; }); });
+        localStorage.setItem('ofTags', JSON.stringify(Object.keys(tc).sort(function (a, b) { return tc[b] - tc[a]; }).slice(0, 60))); localStorage.setItem('ofPlaces', JSON.stringify(Object.keys(pc).sort(function (a, b) { return pc[b] - pc[a]; }).slice(0, 200)));
+      }
       localStorage.setItem('ofWhen', String(Date.now()));
       if (token) {
         try { var fd = await api('/api/data/folders'), fs = (fd.manualFolders || []).slice(); Object.keys(fd.photoFolderMap || {}).forEach(function (k) { var f = fd.photoFolderMap[k]; if (f && fs.indexOf(f) < 0) fs.push(f); }); localStorage.setItem('ofFolders', JSON.stringify(fs.sort())); }
@@ -222,7 +236,7 @@
       loadLists(); showWhen();
       if (!quiet) {
         // i samotná aplikace: stáhne se nejnovější verze, použije se při dalším otevření
-        try { await fetch(location.pathname, { cache: 'reload' }); await fetch('/admin/offline.webmanifest', { cache: 'reload' }); var reg = await navigator.serviceWorker.getRegistration(); if (reg) reg.update(); } catch (e) {}
+        try { ['/vendor/leaflet/leaflet.js', '/vendor/leaflet/leaflet.css', '/vendor/leaflet/images/layers.png'].forEach(function (u) { fetch(u).catch(function () {}); }); await fetch(location.pathname, { cache: 'reload' }); await fetch('/admin/offline.webmanifest', { cache: 'reload' }); var reg = await navigator.serviceWorker.getRegistration(); if (reg) reg.update(); } catch (e) {}
         msg('✅ Aktualizováno: ' + secs.length + ' sekcí a ' + (arts.length || 0) + ' článků a ' + allFolders().length + ' složek fotek. Aplikace je v nejnovější verzi (použije se při příštím otevření).', 'ok');
       }
       return true;
@@ -236,36 +250,60 @@
   var tab = 'article', urls = [];
   var NAMES = { article: 'článek', photos: 'fotky', milestone: 'milník' };
   Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'), function (b) { b.onclick = function () { tab = b.dataset.tab; closeForm(); drawList(); Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'), function (x) { x.classList.toggle('on', x === b); }); }; });
-  function titleOf(it) { var d = it.d || {}; return it.type === 'photos' ? '🖼️ ' + (it.blobs || []).length + ' fotek' : (d.title || '(bez názvu)'); }
-  async function drawList() {
-    var items = (await all()).filter(function (i) { return i.type === tab; }).reverse();
-    var box = $('list'); box.textContent = '';
-    var nb = el('button', '', '➕ ' + (tab === 'article' ? 'Nový článek' : tab === 'photos' ? 'Přidat fotky' : 'Nový milník')); nb.type = 'button'; nb.style.cssText = 'width:100%;margin-top:12px'; nb.onclick = function () { openForm(null); }; box.appendChild(nb);
-    if (!items.length) box.appendChild(el('p', 'sub', 'Zatím nic. Co vytvoříš, zůstane v telefonu, dokud to neodešleš.'));
-    items.forEach(function (it) {
-      var r = el('div', 'it' + (it.sent ? ' sent' : '')), t = el('div', 't');
-      t.appendChild(el('b', '', titleOf(it)));
-      t.appendChild(el('small', '', it.sent ? '✅ Odesláno ' + (it.type === 'article' ? '(koncept v adminu)' : '') : '📴 Čeká v telefonu'));
-      r.appendChild(t);
-      if (it.sent) {
-        if (it.type === 'article' && it.remote) { var a = el('a', '', '✏️'); a.href = '/admin/index.html#edit=' + encodeURIComponent(it.remote); r.appendChild(a); }
-        var x = el('button', 'sec sm', '🧹'); x.type = 'button'; x.title = 'Odebrat z telefonu'; x.onclick = async function () { await del(it.id); drawList(); }; r.appendChild(x);
-      } else {
-        var e = el('button', 'sec sm', '✏️'); e.type = 'button'; e.onclick = function () { openForm(it); }; r.appendChild(e);
-        var d = el('button', 'sec sm', '🗑'); d.type = 'button'; d.onclick = async function () { var used = it.type === 'photos' ? (await all()).filter(function (x) { return x.type === 'article' && !x.sent && String(x.d.content || '').indexOf('data-lp="' + it.id + ':') >= 0; }) : []; if (!confirm(used.length ? 'Tyto fotky jsou použité v ' + used.length + ' rozepsaném článku. Smazat je i tak? (Článek pak nepůjde odeslat, dokud je nenahradíš.)' : 'Smazat z telefonu?')) return; await del(it.id); drawList(); }; r.appendChild(d);
-      }
-      box.appendChild(r);
-    });
-    var n = (await all()).filter(function (i) { return !i.sent; }).length;
-    $('sendBtn').textContent = '📤 Odeslat na web' + (n ? ' (' + n + ')' : '');
+  function tabOf(it) { return it.type === 'delete' ? it.d.kind : it.type; }
+  function itSize(it) { var n = 0; (it.blobs || []).forEach(function (b) { n += (b.src && b.src.size || 0) + (b.full && b.full.size || 0) + (b.thumb && b.thumb.size || 0); }); return n; }
+  function mbf(n) { return n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(n < 1e7 ? 1 : 0) + ' MB'; }
+  function cz(n, a, b, c) { return n === 1 ? a : (n >= 2 && n <= 4 ? b : c); }
+  function titleOf(it) { var d = it.d || {}; if (it.type === 'photos') return '🖼️ ' + ((it.blobs || []).length || it.n || 0) + ' ' + cz((it.blobs || []).length || it.n || 0, 'fotka', 'fotky', 'fotek') + (d.folder ? ' → 📁 ' + d.folder : ''); if (it.type === 'delete') return '🗑 Smazat na webu: ' + (d.title || '?'); return (it.edit ? '✏️ ' : '') + (d.title || '(bez názvu)'); }
+  async function summary(every) {
+    var w = every.filter(function (i) { return !i.sent; }), cnt = { article: 0, photos: 0, milestone: 0, del: 0 }, bytes = 0;
+    w.forEach(function (i) { if (i.type === 'photos') cnt.photos += (i.blobs || []).length; else if (i.type === 'delete') cnt.del++; else cnt[i.type]++; bytes += itSize(i); });
+    var p = []; if (cnt.article) p.push(cnt.article + ' ' + cz(cnt.article, 'článek', 'články', 'článků')); if (cnt.photos) p.push(cnt.photos + ' ' + cz(cnt.photos, 'fotka', 'fotky', 'fotek')); if (cnt.milestone) p.push(cnt.milestone + ' ' + cz(cnt.milestone, 'milník', 'milníky', 'milníků')); if (cnt.del) p.push(cnt.del + ' ' + cz(cnt.del, 'smazání', 'smazání', 'smazání'));
+    var s = p.length ? '⏳ Čeká na odeslání: ' + p.join(' · ') + (bytes ? ' · 💾 ' + mbf(bytes) : '') : '✅ Nic nečeká — všechno je odesláno.';
+    try { var e = await navigator.storage.estimate(); if (e.quota && e.usage / e.quota > 0.8) s += ' ⚠️ Úložiště telefonu je skoro plné (' + Math.round(e.usage / e.quota * 100) + ' %) — odešli a uvolni místo (🧰 Nástroje).'; } catch (x) {}
+    $('sum').textContent = s; $('sendBtn').textContent = '📤 Odeslat na web' + (w.length ? ' (' + w.length + ')' : '');
   }
-  function closeForm() { $('form').style.display = 'none'; $('form').textContent = ''; $('list').style.display = 'block'; urls.forEach(function (u) { URL.revokeObjectURL(u); }); urls = []; }
+  async function drawList() {
+    var every = await all(); summary(every);
+    var box = $('list'); box.textContent = '';
+    if (tab === 'tools') { drawTools(box, every); return; }
+    var nb = el('button', '', '➕ ' + (tab === 'article' ? 'Nový článek' : tab === 'photos' ? 'Přidat fotky' : 'Nový milník')); nb.type = 'button'; nb.style.cssText = 'width:100%;margin-top:12px'; nb.onclick = function () { openForm(null); }; box.appendChild(nb);
+    if (tab !== 'photos') { var wb = el('button', 'sec', '🌐 Upravit nebo smazat už zveřejněné…'); wb.type = 'button'; wb.style.cssText = 'width:100%;margin-top:8px'; wb.onclick = function () { openRemote(tab); }; box.appendChild(wb); }
+    var items = every.filter(function (i) { return tabOf(i) === tab; }).sort(function (a, b) { return b.created - a.created; });
+    if (!items.length) box.appendChild(el('p', 'sub', 'Zatím nic. Co vytvoříš, zůstane v telefonu, dokud to neodešleš.'));
+    function grp(title, arr) {
+      if (!arr.length) return; var h = el('h3', 'gh', title + ' (' + arr.length + ')'); box.appendChild(h);
+      arr.forEach(function (it) {
+        var r = el('div', 'it' + (it.sent ? ' sent' : '') + (it.err ? ' bad' : '')), t = el('div', 't');
+        t.appendChild(el('b', '', titleOf(it)));
+        var sm = el('small', ''); sm.style.whiteSpace = 'normal';
+        if (it.sent) sm.textContent = it.type === 'photos' ? '✅ Odesláno do galerie v adminu' + (it.d.folder ? ' (složka ' + it.d.folder + ')' : '') : it.type === 'delete' ? '✅ Smazáno na webu (v koši 30 dní)' : it.edit ? '✅ Změny odeslány' : '✅ Odesláno' + (it.type === 'article' ? ' (v adminu podle zvoleného stavu)' : '');
+        else if (it.err) sm.textContent = '⚠️ Neodeslalo se: ' + it.err + ' — zkus to znovu.';
+        else sm.textContent = (it.type === 'delete' ? '⏳ Smaže se při odeslání' : '📴 Čeká v telefonu · ' + mbf(itSize(it) || 1)) + (it.edit ? ' · změna už zveřejněného' : '');
+        t.appendChild(sm); r.appendChild(t);
+        if (it.sent) {
+          if (it.type === 'article' && it.remote) { var a = el('a', '', '✏️'); a.href = '/admin/index.html#edit=' + encodeURIComponent(it.remote); r.appendChild(a); }
+          var x = el('button', 'sec sm', '🧹'); x.type = 'button'; x.title = 'Odebrat z telefonu'; x.onclick = async function () { await del(it.id); drawList(); }; r.appendChild(x);
+        } else if (it.type === 'delete') {
+          var u = el('button', 'sec sm', '↩ Zrušit'); u.type = 'button'; u.onclick = async function () { await del(it.id); drawList(); }; r.appendChild(u);
+        } else {
+          var e = el('button', 'sec sm', '✏️'); e.type = 'button'; e.onclick = function () { openForm(it); }; r.appendChild(e);
+          var d = el('button', 'sec sm', '🗑'); d.type = 'button'; d.onclick = async function () { var used = it.type === 'photos' ? (await all()).filter(function (x) { return x.type === 'article' && !x.sent && String(x.d.content || '').indexOf('data-lp="' + it.id + ':') >= 0; }) : []; if (!confirm(used.length ? 'Tyto fotky jsou použité v ' + used.length + ' rozepsaném článku. Smazat je i tak? (Článek pak nepůjde odeslat, dokud je nenahradíš.)' : 'Smazat z telefonu?')) return; await del(it.id); drawList(); }; r.appendChild(d);
+        }
+        box.appendChild(r);
+      });
+    }
+    grp('⏳ Čeká na odeslání', items.filter(function (i) { return !i.sent && !i.err; }));
+    grp('⚠️ Neodeslalo se', items.filter(function (i) { return !i.sent && i.err; }));
+    grp('✅ Odesláno', items.filter(function (i) { return i.sent; }));
+  }
+  function closeForm() { formSeq++; autoFlush = null; if (autoOff) { autoOff(); autoOff = null; } $('form').style.display = 'none'; $('form').textContent = ''; $('list').style.display = 'block'; urls.forEach(function (u) { URL.revokeObjectURL(u); }); urls = []; }
   function blobUrl(b) { var u = URL.createObjectURL(b); urls.push(u); return u; }
   function fld(box, label, node) { var l = el('label', '', label); box.appendChild(l); box.appendChild(node); return node; }
   function inp(type, val, ph) { var i = el('input'); i.type = type; if (val != null) i.value = val; if (ph) i.placeholder = ph; return i; }
   function formBtns(box, onSave) {
     var r = el('div', 'tools'); r.style.marginTop = '16px';
-    var s = el('button', '', '💾 Uložit v telefonu'); s.type = 'button'; s.onclick = onSave; var c = el('button', 'sec', 'Zpět'); c.type = 'button'; c.onclick = function () { closeForm(); drawList(); };
+    var s = el('button', '', '💾 Uložit v telefonu'); s.type = 'button'; s.onclick = onSave; var c = el('button', 'sec', 'Zpět'); c.type = 'button'; c.onclick = async function () { if (autoFlush) { try { await autoFlush(); } catch (e) {} } closeForm(); drawList(); };
     r.appendChild(s); r.appendChild(c); box.appendChild(r);
   }
   /* ---------- Zpracování fotek (stejně jako online: velikost, kvalita, ořez, Auto) ---------- */
@@ -380,8 +418,8 @@
     var g = await getItem(id); if (!g) throw new Error('Fotka z galerie už v telefonu není (byla smazána?)');
     g.urls = g.urls || {}; if (g.urls[k]) return g.urls[k];
     var b = (g.blobs || [])[k]; if (!b) throw new Error('Chybí fotka z galerie v telefonu');
-    b.gid = 'main'; var fin = await finalOf(b); fin.gid = 'main'; g.urls[k] = await uploadBlobs(fin);
-    var cur = await getItem(id); cur.urls = Object.assign(cur.urls || {}, g.urls); await put(cur); return g.urls[k];
+    b.gid = 'main'; var fin = await finalOf(b); fin.gid = 'main'; g.urls[k] = await uploadBlobs(fin); if (b.cap) capSave(g.urls[k], b.cap);
+    var cur = await getItem(id); cur.urls = Object.assign(cur.urls || {}, g.urls); cur.caps = cur.caps || {}; if (b.cap) cur.caps[k] = b.cap; await put(cur); return g.urls[k];
   }
   function articleForm(box, it) {
     var d = it ? it.d : { date: today() }, blobs = it ? (it.blobs || []).slice() : [];
@@ -398,18 +436,22 @@
     var geo = el('button', 'sec sm', d.lat != null ? '📍 poloha je (' + d.lat + ', ' + d.lng + ')' : '📍 Moje poloha'); geo.type = 'button'; geo.style.marginTop = '6px'; box.appendChild(geo);
     geo.onclick = function () { if (!navigator.geolocation) return; geo.textContent = 'Zjišťuju…'; navigator.geolocation.getCurrentPosition(function (p) { d.lat = +p.coords.latitude.toFixed(5); d.lng = +p.coords.longitude.toFixed(5); geo.textContent = '📍 poloha je (' + d.lat + ', ' + d.lng + ')'; }, function () { geo.textContent = '📍 Polohu se nepodařilo zjistit'; }, { enableHighAccuracy: true, timeout: 15000 }); };
     var tags = fld(box, 'Štítky (oddělené čárkou)', inp('text', d.tags, 'cesty, léčba'));
+    var chips = el('div', 'chips'); box.appendChild(chips);
+    function drawChips() { chips.textContent = ''; var have = tags.value.split(',').map(function (x) { return x.trim().toLowerCase(); }); cget('ofTags', []).filter(function (t) { return have.indexOf(t.toLowerCase()) < 0; }).slice(0, 14).forEach(function (t) { var c = el('button', '', '+ ' + t); c.type = 'button'; c.onclick = function () { tags.value = (tags.value.trim().replace(/,\s*$/, '') + (tags.value.trim() ? ', ' : '') + t); tags.dispatchEvent(new Event('input', { bubbles: true })); drawChips(); }; chips.appendChild(c); }); }
+    tags.oninput = drawChips; drawChips(); place.setAttribute('list', 'dlPlaces');
     var exc = fld(box, 'Krátký popis (nepovinný)', el('textarea')); exc.value = d.excerpt || ''; exc.style.minHeight = '56px';
     var tk = fld(box, '💭 Co mi ta cesta dala — jedna věta (nepovinné)', inp('text', d.takeaway)); tk.maxLength = 220;
     box.appendChild(el('label', '', 'Šablona'));
-    var tp = el('select'); opts(tp, Object.keys(TPL).map(function (k) { return { k: k }; }), 'k', function (x) { return x.k; }, '(bez šablony)'); box.appendChild(tp);
-    tp.onchange = function () { if (tp.value && (!ed.textContent.trim() || confirm('Šablona přepíše dosavadní text. Pokračovat?'))) ed.innerHTML = TPL[tp.value]; tp.value = ''; };
+    var tp = el('select'); var TT = allTpl(); opts(tp, Object.keys(TT).map(function (k) { return { k: k }; }), 'k', function (x) { return x.k; }, '(bez šablony)'); box.appendChild(tp);
+    tp.onchange = function () { if (tp.value && (!ed.textContent.trim() || confirm('Šablona přepíše dosavadní text. Pokračovat?'))) { ed.innerHTML = TT[tp.value]; ed.dispatchEvent(new Event('input', { bubbles: true })); } tp.value = ''; };
     box.appendChild(el('label', '', 'Text článku'));
     var tb = el('div', 'tb'); box.appendChild(tb);
     var ed = el('div'); ed.id = 'oEd'; ed.contentEditable = 'true'; box.appendChild(ed);
     function cmd(label, c, v) { var b = el('button', '', label); b.type = 'button'; b.onmousedown = function (e) { e.preventDefault(); }; b.onclick = function () { ed.focus(); if (c === 'link') { var u = prompt('Adresa odkazu (https://…)'); if (u) document.execCommand('createLink', false, u); } else document.execCommand(c, false, v || null); }; tb.appendChild(b); }
     cmd('B', 'bold'); cmd('I', 'italic'); cmd('H2', 'formatBlock', 'h2'); cmd('❝', 'formatBlock', 'blockquote'); cmd('¶', 'formatBlock', 'p'); cmd('• Seznam', 'insertUnorderedList'); cmd('🔗', 'link'); cmd('↶', 'undo');
+    var sb = el('button', '', '💾 Jako šablonu'); sb.type = 'button'; sb.onclick = function () { var nm = (prompt('Název šablony') || '').trim().slice(0, 40); if (!nm) return; var html0 = ed.innerHTML.replace(/<img[^>]*>/g, ''); if (!ed.textContent.trim()) { msg('Šablona je prázdná — napiš do ní aspoň nějaký text.', 'err'); return; } var cc = customTpl(); cc[nm] = html0; try { localStorage.setItem('ofTpl', JSON.stringify(cc)); msg('⭐ Šablona „' + nm + '“ uložena (bez fotek).', 'ok'); } catch (e) {} }; 
     var pb = el('button', '', '📷 Z telefonu'); pb.type = 'button'; tb.appendChild(pb);
-    var gb2 = el('button', '', '🖼️ Z galerie'); gb2.type = 'button'; tb.appendChild(gb2);
+    var gb2 = el('button', '', '🖼️ Z galerie'); gb2.type = 'button'; tb.appendChild(gb2); tb.appendChild(sb);
     var fi = el('input'); fi.type = 'file'; fi.accept = 'image/*'; fi.multiple = true; fi.style.display = 'none'; box.appendChild(fi);
     pb.onclick = function () { fi.click(); };
     function insImg(im) { ed.focus(); var pe = el('p'); pe.appendChild(im); var sel = window.getSelection(); if (sel.rangeCount && ed.contains(sel.anchorNode)) { var rg = sel.getRangeAt(0); rg.collapse(false); rg.insertNode(pe); } else ed.appendChild(pe); }
@@ -446,7 +488,7 @@
       stBox.textContent = '';
       stops.forEach(function (st, k) {
         var r = el('div', 'it'); r.style.flexWrap = 'wrap';
-        var pi = inp('text', st.place, 'Místo ' + (k + 1)); pi.style.flex = '1 1 160px'; pi.onchange = function () { st.place = pi.value; };
+        var pi = inp('text', st.place, 'Místo ' + (k + 1)); pi.setAttribute('list', 'dlPlaces'); pi.style.flex = '1 1 160px'; pi.onchange = function () { st.place = pi.value; };
         var ni = inp('text', st.note, 'Poznámka'); ni.style.flex = '1 1 160px'; ni.onchange = function () { st.note = ni.value; };
         var gb = el('button', 'sec sm', st.lat != null ? '📍 ' + st.lat.toFixed(3) + ', ' + st.lng.toFixed(3) : '📍 Poloha'); gb.type = 'button';
         gb.onclick = function () { if (!navigator.geolocation) return; gb.textContent = '…'; navigator.geolocation.getCurrentPosition(function (q) { st.lat = +q.coords.latitude.toFixed(5); st.lng = +q.coords.longitude.toFixed(5); drawStops(); }, function () { gb.textContent = '📍 nezjištěna'; }, { enableHighAccuracy: true, timeout: 15000 }); };
@@ -463,19 +505,26 @@
     var sr = el('div', 'row'); box.appendChild(sr); var serName = inp('text', d.seriesName, 'Název seriálu'), serPart = inp('number', d.seriesPart || 1); serPart.min = 1; sr.appendChild(serName); sr.appendChild(serPart);
 
     box.appendChild(el('label', '', 'Stav po odeslání'));
-    var stat = el('select'); [['draft', '📝 Koncept'], ['publish', '🌍 Zveřejnit hned'], ['schedule', '⏰ Naplánovat'], ['private', '🔒 Soukromý (jen přes tajný odkaz)']].forEach(function (o) { var op = el('option', '', o[1]); op.value = o[0]; stat.appendChild(op); }); stat.value = d.status || (d.publish ? 'publish' : 'draft'); box.appendChild(stat);
+    var stat = el('select'); (it && it.edit ? [['keep', '↔️ Ponechat stav, jaký je na webu']] : []).concat([['draft', '📝 Koncept'], ['publish', '🌍 Zveřejnit hned'], ['schedule', '⏰ Naplánovat'], ['private', '🔒 Soukromý (jen přes tajný odkaz)']]).forEach(function (o) { var op = el('option', '', o[1]); op.value = o[0]; stat.appendChild(op); }); stat.value = d.status || (d.publish ? 'publish' : 'draft'); if (stat.value !== (d.status || (d.publish ? 'publish' : 'draft'))) stat.value = 'draft'; box.appendChild(stat);
     var sch = inp('datetime-local', d.publishAt || ''); sch.style.marginTop = '8px'; box.appendChild(sch);
     stat.onchange = function () { sch.style.display = stat.value === 'schedule' ? 'block' : 'none'; }; stat.onchange();
     box.appendChild(el('p', 'sub', '🎵 Písničku přidáš později v adminu — k odkazům se offline nedostaneš.'));
-    formBtns(box, async function () {
-      if (!title.value.trim() && !ed.textContent.trim() && !blobs.length) { msg('Napiš aspoň nadpis nebo text.', 'err'); return; }
+    var ai = el('p', 'sub', '💾 Rozepsané se ukládá samo.'); box.insertBefore(ai, box.children[1]);
+    async function persist(silent) {
+      if (!title.value.trim() && !ed.textContent.trim() && !blobs.length) { if (!silent) msg('Napiš aspoň nadpis nebo text.', 'err'); return false; }
       var clone = ed.cloneNode(true); Array.prototype.forEach.call(clone.querySelectorAll('img[data-local],img[data-lp]'), function (im) { im.removeAttribute('src'); });
       var used = {}; Array.prototype.forEach.call(clone.querySelectorAll('img[data-local]'), function (im) { used[im.dataset.local] = 1; });
       var rec = it || { type: 'article', created: Date.now() };
       rec.d = { title: title.value.trim(), sectionId: sec.value, subsectionId: sub.value, date: date.value, place: place.value.trim(), lat: d.lat != null ? d.lat : null, lng: d.lng != null ? d.lng : null, tags: tags.value.trim(), excerpt: exc.value.trim(), takeaway: tk.value.trim(), content: clone.innerHTML, noCover: cnc.checked, coverKey: cvK, stops: stops.filter(function (x) { return x.place || x.lat != null; }), placeNote: pn.value.trim(), seriesName: serName.value.trim(), seriesPart: parseInt(serPart.value, 10) || 1, status: stat.value, publishAt: sch.value, exifDate: d.exifDate };
-      rec.blobs = blobs; rec.sent = false; rec.urls = {};
-      await put(rec); closeForm(); drawList(); msg('💾 Uloženo v telefonu. Odešleš ho tlačítkem nahoře.', 'ok');
-    });
+      rec.blobs = blobs; rec.sent = false; rec.urls = {}; rec.err = null;
+      var rid = await put(rec); if (!rec.id) rec.id = rid; it = rec; ai.textContent = '💾 Uloženo v telefonu ' + new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
+      return true;
+    }
+    var ser = autosave(box, persist);
+    var vb = el('button', 'sec', '👁 Náhled'); vb.type = 'button'; vb.style.marginTop = '14px';
+    vb.onclick = function () { var cl2 = ed.cloneNode(true); showPreview({ title: title.value, date: date.value, place: place.value, tags: tags.value, html: cl2.innerHTML, stops: stops, cover: (function () { var c = cvb.querySelector('img[style*=outline]') || cvb.querySelector('img'); return cnc.checked || !c ? '' : c.src; })() }); };
+    box.appendChild(vb);
+    formBtns(box, async function () { var ok = await ser(function () { return persist(false); }); if (ok) { closeForm(); drawList(); msg('💾 Uloženo v telefonu. Odešleš ho tlačítkem nahoře.', 'ok'); } });
   }
 
   /* ---------- Formulář: FOTKY ---------- */
@@ -567,27 +616,45 @@
     gal.onchange = function () { galPrev = gal.value === '__new' ? fNew(gal, galPrev) : gal.value; };
     var fi = fld(box, 'Fotky z galerie telefonu (i víc najednou)', inp('file')); fi.accept = 'image/*'; fi.multiple = true;
     box.appendChild(el('p', 'sub', 'Složky se načtou z tvé administrace (🔄 Aktualizovat). U každé fotky vybereš složku, můžeš ji ořezat, vylepšit, otočit nebo odebrat. Nahraje se to přesně tak, jak to tady nastavíš.'));
-    var th = el('div'); box.appendChild(th);
+    var bulk = el('div', 'tools'); box.appendChild(bulk); var th = el('div'); box.appendChild(th);
+    var ai = el('p', 'sub', '💾 Přidané fotky se ukládají samy.'); box.insertBefore(ai, box.children[1]);
+    function sel() { return blobs.filter(function (b) { return b.sel; }); }
+    function bb(label, fn) { var x = el('button', 'sec sm', label); x.type = 'button'; x.onclick = fn; bulk.appendChild(x); return x; }
+    function drawBulk() {
+      bulk.textContent = ''; if (!blobs.length) return; var n = sel().length;
+      bb(n === blobs.length ? '☐ Zrušit výběr' : '☑ Vybrat vše', function () { var all0 = n !== blobs.length; blobs.forEach(function (b) { b.sel = all0; }); draw(); });
+      bb('🔍 Najít duplicity', async function () { msg('⏳ Hledám podobné fotky…', 'info'); var d2 = await findDups(blobs); blobs.forEach(function (b) { b.sel = false; }); d2.forEach(function (i) { blobs[i].sel = true; }); draw(); msg(d2.length ? '🔍 Našel jsem ' + d2.length + ' duplicit(y) — jsou označené, stačí „Odebrat vybrané“.' : '✅ Žádné duplicity.', d2.length ? 'info' : 'ok'); });
+      if (n) {
+        var fs = el('select'); fOpts(fs, ''); fs.options[0].textContent = '📁 Přesunout vybrané do…'; fs.onchange = function () { var v = fs.value === '__new' ? fNew(fs, '') : fs.value; if (fs.value === '' ) return; sel().forEach(function (b) { b.folder = v; }); draw(); }; bulk.appendChild(fs);
+        bb('↻ Otočit vybrané', async function () { msg('⏳ Otáčím…', 'info'); for (var i = 0; i < blobs.length; i++) if (blobs[i].sel) { try { await applyEdit(blobs[i], { rot: 1 }); } catch (e) {} } draw(); $('msg').className = 'msg'; changed(); });
+        bb('🗑 Odebrat vybrané (' + n + ')', function () { if (!confirm('Odebrat ' + n + ' fotek z této dávky?')) return; blobs = blobs.filter(function (b) { return !b.sel; }); draw(); changed(); });
+      }
+    }
+    function changed() { box.dispatchEvent(new Event('change', { bubbles: true })); }
     function draw() {
-      th.textContent = '';
+      th.textContent = ''; drawBulk();
       blobs.forEach(function (b, k) {
-        var c = el('div', 'it'), im = el('img'); im.src = blobUrl(b.thumb); im.style.cssText = 'width:84px;height:84px;object-fit:cover;border-radius:9px;flex:none'; c.appendChild(im);
+        var c = el('div', 'it'), cb = el('input'); cb.type = 'checkbox'; cb.checked = !!b.sel; cb.style.cssText = 'width:22px;height:22px;flex:none'; cb.onchange = function () { b.sel = cb.checked; drawBulk(); }; c.appendChild(cb);
+        var im = el('img'); im.src = blobUrl(b.thumb); im.style.cssText = 'width:84px;height:84px;object-fit:cover;border-radius:9px;flex:none'; c.appendChild(im);
         var t = el('div', 't'); t.style.cssText = 'display:flex;flex-direction:column;gap:6px';
         var gs = el('select'), gprev = b.folder != null ? b.folder : galPrev; fOpts(gs, gprev); gs.onchange = function () { gprev = gs.value === '__new' ? fNew(gs, gprev) : gs.value; b.folder = gprev; }; t.appendChild(gs);
+        var cp = inp('text', b.cap || '', 'Popisek (nepovinný)'); cp.maxLength = 160; cp.onchange = function () { b.cap = cp.value.trim(); }; t.appendChild(cp);
         var tl = el('div', 'tools'); tl.style.marginTop = '0';
-        var r = el('button', 'sec sm', '↻ Otočit'); r.type = 'button'; r.onclick = async function () { r.disabled = true; try { await applyEdit(b, { rot: 1 }); } catch (e) { msg('❌ Fotku se nepodařilo otočit.', 'err'); } draw(); };
-        var cb = el('button', 'sec sm', '✂️ Ořez / ✨ Auto'); cb.type = 'button'; cb.onclick = function () { cropModal(b, draw); };
-        var x = el('button', 'sec sm', '🗑'); x.type = 'button'; x.onclick = function () { blobs.splice(k, 1); draw(); };
-        tl.appendChild(r); tl.appendChild(cb); tl.appendChild(x); t.appendChild(tl); c.appendChild(t); th.appendChild(c);
+        var r = el('button', 'sec sm', '↻ Otočit'); r.type = 'button'; r.onclick = async function () { r.disabled = true; try { await applyEdit(b, { rot: 1 }); } catch (e) { msg('❌ Fotku se nepodařilo otočit.', 'err'); } draw(); changed(); };
+        var cb2 = el('button', 'sec sm', '✂️ Ořez / ✨ Auto'); cb2.type = 'button'; cb2.onclick = function () { cropModal(b, function () { draw(); changed(); }); };
+        var x = el('button', 'sec sm', '🗑'); x.type = 'button'; x.onclick = function () { blobs.splice(k, 1); draw(); changed(); };
+        tl.appendChild(r); tl.appendChild(cb2); tl.appendChild(x); t.appendChild(tl); c.appendChild(t); th.appendChild(c);
       });
     }
-    draw(); fi.onchange = async function () { var p2 = await pickPhotos(Array.prototype.slice.call(fi.files)); fi.value = ''; p2.forEach(function (q) { q.folder = galPrev; }); blobs = blobs.concat(p2); draw(); };
-    formBtns(box, async function () {
-      if (!blobs.length) { msg('Vyber aspoň jednu fotku.', 'err'); return; }
+    async function persist(silent) {
+      if (!blobs.length) { if (!silent) msg('Vyber aspoň jednu fotku.', 'err'); return false; }
       blobs.forEach(function (b) { if (b.folder == null) b.folder = galPrev; });
-      var rec = it || { type: 'photos', created: Date.now() }; rec.d = { folder: galPrev }; rec.blobs = blobs; rec.sent = false; rec.urls = {};
-      await put(rec); closeForm(); drawList(); msg('💾 Uloženo v telefonu.', 'ok');
-    });
+      var rec = it || { type: 'photos', created: Date.now() }; rec.d = { folder: galPrev }; rec.blobs = blobs; rec.sent = false; rec.urls = {}; rec.err = null;
+      var rid = await put(rec); if (!rec.id) rec.id = rid; it = rec; ai.textContent = '💾 Uloženo v telefonu ' + new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' }); return true;
+    }
+    var ser = autosave(box, persist);
+    draw(); fi.onchange = async function () { var p2 = await pickPhotos(Array.prototype.slice.call(fi.files)); fi.value = ''; p2.forEach(function (q) { q.folder = galPrev; }); blobs = blobs.concat(p2); draw(); changed(); };
+    formBtns(box, async function () { var ok = await ser(function () { return persist(false); }); if (ok) { closeForm(); drawList(); msg('💾 Uloženo v telefonu.', 'ok'); } });
   }
 
   /* ---------- Formulář: MILNÍK ---------- */
@@ -625,13 +692,18 @@
     fi.onchange = function () { var f = Array.prototype.slice.call(fi.files); fi.value = ''; addFiles(f); };
     fc.onchange = function () { var f = Array.prototype.slice.call(fc.files); fc.value = ''; addFiles(f); };
     draw();
-    var la = fld(box, 'Propojit s článkem na webu (nepovinné)', el('select')); opts(la, lists.arts, 'id', function (x) { return x.title || x.id; }, '(žádný)'); la.value = d.linkedArticleId || '';
+    var la = fld(box, 'Propojit s článkem (nepovinné)', el('select')); var larts = []; la.disabled = true;
+    all().then(function (ev) { ev.filter(function (x) { return x.type === 'article' && !x.sent; }).forEach(function (x) { larts.push({ id: 'local:' + x.id, title: '📴 ' + (x.d.title || '(bez názvu)') + ' — ještě neodeslaný' }); }); larts = larts.concat(lists.arts); opts(la, larts, 'id', function (x) { return x.title || x.id; }, '(žádný)'); la.value = d.linkedArticleId || ''; la.disabled = false; });
     box.appendChild(el('p', 'sub', '🎵 Písničku přidáš později v adminu.'));
-    formBtns(box, async function () {
-      if (!title.value.trim()) { msg('Doplň název milníku.', 'err'); return; }
-      var rec = it || { type: 'milestone', created: Date.now() }; rec.d = { date: date.value, title: title.value.trim(), text: txt.value.trim(), linkedArticleId: la.value || null }; rec.blobs = blobs; rec.sent = false; rec.urls = {};
-      await put(rec); closeForm(); drawList(); msg('💾 Uloženo v telefonu.', 'ok');
-    });
+    var ai = el('p', 'sub', '💾 Rozepsané se ukládá samo.'); box.insertBefore(ai, box.children[1]);
+    async function persist(silent) {
+      if (!title.value.trim()) { if (!silent) msg('Doplň název milníku.', 'err'); return false; }
+      var rec = it || { type: 'milestone', created: Date.now() }; rec.d = { date: date.value, title: title.value.trim(), text: txt.value.trim(), linkedArticleId: (la.disabled ? d.linkedArticleId : la.value) || null }; rec.blobs = blobs; rec.sent = false; rec.urls = {}; rec.err = null;
+      var rid = await put(rec); if (!rec.id) rec.id = rid; it = rec; ai.textContent = '💾 Uloženo v telefonu ' + new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' }); return true;
+    }
+    var ser = autosave(box, persist);
+    var vb = el('button', 'sec', '👁 Náhled'); vb.type = 'button'; vb.style.marginTop = '14px'; vb.onclick = function () { showPreview({ title: title.value, date: date.value, text: txt.value, photos: blobs.map(function (b) { return b.url ? b.url : blobUrl(b.full); }) }); }; box.appendChild(vb);
+    formBtns(box, async function () { var ok = await ser(function () { return persist(false); }); if (ok) { closeForm(); drawList(); msg('💾 Uloženo v telefonu.', 'ok'); } });
   }
 
   /* ---------- Odeslání na web (jen na tvoje kliknutí) ---------- */
@@ -645,7 +717,7 @@
       $('loginBox').style.display = 'none'; $('lgPass').value = ''; var f = afterLogin; afterLogin = null; if (f) f(); else send();
     } catch (e) { msg('❌ ' + e.message, 'err'); }
   };
-  async function up(it, k, gid) { it.urls = it.urls || {}; if (!it.urls[k]) { var b = it.blobs[k]; b.gid = gid || 'main'; var fin = await finalOf(b); fin.gid = b.gid; it.urls[k] = await uploadBlobs(fin); await put(it); } return it.urls[k]; }
+  async function up(it, k, gid) { it.urls = it.urls || {}; if (!it.urls[k]) { var b = it.blobs[k]; b.gid = gid || 'main'; var fin = await finalOf(b); fin.gid = b.gid; it.urls[k] = await uploadBlobs(fin); it.caps = it.caps || {}; if (b.cap) { it.caps[k] = b.cap; if ((gid || 'main') === 'main') capSave(it.urls[k], b.cap); } await put(it); } return it.urls[k]; }
   function idOf(u) { var m = decodeURIComponent(String(u)).match(/gallery-[^/]+\/([^/.]+)\./); return m ? m[1] : ''; }
   /* přiřazení fotka → složka se uloží na server stejně jako v administraci (/api/data/folders), sloučí se s tím, co tam už je */
   async function syncFolders(it) {
@@ -658,50 +730,316 @@
     await api('/api/data/folders', 'POST', { photoFolderMap: map, manualFolders: man });
     try { localStorage.removeItem('ofNewFolders'); } catch (e) {}
   }
-  var sending = false;
-  async function send() {
+  /* ---------- Pomocné: přepínání záložek, autosave, náhled ---------- */
+  function switchTab(t) { tab = t; closeForm(); Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'), function (x) { x.classList.toggle('on', x.dataset.tab === t); }); drawList(); }
+  var formSeq = 0, autoFlush = null, autoOff = null;
+  function autosave(box, persist) {
+    var seq = formSeq, t = null, q = Promise.resolve();
+    function ser(fn) { q = q.then(fn, fn); return q; }
+    function run() { clearTimeout(t); t = setTimeout(function () { if (seq !== formSeq) return; ser(function () { return seq === formSeq ? persist(true) : null; }); }, 1500); }
+    box.addEventListener('input', run); box.addEventListener('change', run);
+    autoFlush = function () { if (seq !== formSeq) return null; clearTimeout(t); return ser(function () { return persist(true); }); };
+    autoOff = function () { clearTimeout(t); box.removeEventListener('input', run); box.removeEventListener('change', run); };
+    return ser;
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden && autoFlush) autoFlush(); });
+  window.addEventListener('pagehide', function () { if (autoFlush) autoFlush(); });
+  function overlay(z) { var ov = el('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:' + (z || 96) + ';background:rgba(5,8,18,.98);overflow:auto;padding:14px'; document.body.appendChild(ov); return ov; }
+  async function capOf(im) { if (im.dataset.lp) { var pr = im.dataset.lp.split(':'), g = await getItem(+pr[0]); return g && g.blobs && g.blobs[+pr[1]] && g.blobs[+pr[1]].cap || (g && g.caps && g.caps[pr[1]]) || ''; } return ''; }
+  async function showPreview(o) {
+    var ov = overlay(96), w = el('div'); w.style.cssText = 'max-width:720px;margin:0 auto;font:17px/1.75 Georgia,serif;color:#e8e8f4';
+    var cl = el('button', 'sec', '✕ Zavřít náhled'); cl.type = 'button'; cl.onclick = function () { ov.remove(); }; ov.appendChild(cl); ov.appendChild(w);
+    if (o.cover) { var cv = el('img'); cv.src = o.cover; cv.style.cssText = 'width:100%;border-radius:12px;margin-top:12px;max-height:360px;object-fit:cover'; w.appendChild(cv); }
+    var h = el('h1', '', o.title || '(bez nadpisu)'); h.style.cssText = 'font-size:30px;line-height:1.2;margin:16px 0 4px'; w.appendChild(h);
+    var meta = el('div', '', [o.date, o.place, o.tags].filter(Boolean).join(' · ')); meta.style.cssText = 'font:14px system-ui;color:#a8a8c0;margin-bottom:14px'; w.appendChild(meta);
+    if (o.html != null) { var b = el('div'); b.innerHTML = o.html; w.appendChild(b); var ims = b.querySelectorAll('img'); for (var i = 0; i < ims.length; i++) { ims[i].style.cssText = 'max-width:100%;border-radius:10px;display:block;margin:10px 0'; var cp = await capOf(ims[i]); if (cp) { var fg = el('figure'); fg.style.margin = '14px 0'; ims[i].parentNode.replaceChild(fg, ims[i]); fg.appendChild(ims[i]); var fc = el('figcaption', '', cp); fc.style.cssText = 'font:italic 13px system-ui;text-align:center;opacity:.75;margin-top:6px'; fg.appendChild(fc); } } }
+    if (o.text) { var p = el('p', '', o.text); w.appendChild(p); }
+    (o.photos || []).forEach(function (u) { var im = el('img'); im.src = u; im.style.cssText = 'max-width:100%;border-radius:10px;display:block;margin:10px 0'; w.appendChild(im); });
+    if (o.stops && o.stops.length) { var s = el('p', '', '🗺️ Trasa: ' + o.stops.map(function (x) { return x.place || (x.lat != null ? x.lat.toFixed(3) + ', ' + x.lng.toFixed(3) : ''); }).filter(Boolean).join(' → ')); s.style.cssText = 'font:14px system-ui;color:#a8a8c0'; w.appendChild(s); }
+    w.querySelectorAll('h2').forEach(function (x) { x.style.cssText = 'font-size:23px;margin:26px 0 6px'; }); w.querySelectorAll('blockquote').forEach(function (x) { x.style.cssText = 'border-left:3px solid #ff7a45;margin:12px 0;padding-left:14px;font-style:italic'; });
+    w.appendChild(el('p', 'sub', 'Takhle zhruba bude vypadat obsah. Přesný vzhled (písmo, barvy, mapa) uvidíš po odeslání na webu.'));
+  }
+  /* ---------- Šablony ---------- */
+  function customTpl() { return cget('ofTpl', {}); }
+  function allTpl() { var o = {}, c = customTpl(); Object.keys(TPL).forEach(function (k) { o[k] = TPL[k]; }); Object.keys(c).forEach(function (k) { o['⭐ ' + k] = c[k]; }); return o; }
+  /* ---------- Stáhnout z webu k úpravě / smazání ---------- */
+  async function openRemote(kind) {
+    if (!navigator.onLine) { msg('📴 Úprava zveřejněného jde jen s připojením — stáhne se aktuální verze z webu.', 'err'); return; }
+    if (!token) { afterLogin = function () { openRemote(kind); }; showLogin(); return; }
+    var ov = overlay(96), cl = el('button', 'sec', '✕ Zavřít'); cl.type = 'button'; cl.onclick = function () { ov.remove(); }; ov.appendChild(cl);
+    ov.appendChild(el('h2', '', kind === 'article' ? '🌐 Zveřejněné články' : '🌐 Zveřejněné milníky'));
+    ov.appendChild(el('p', 'sub', 'Vybereš, stáhne se aktuální verze k úpravě v telefonu. Změna se na web dostane až tlačítkem Odeslat. Smazání se také provede až při odeslání.'));
+    var q = inp('search', '', 'Hledat…'); ov.appendChild(q); var box = el('div'); ov.appendChild(box); box.appendChild(el('p', 'sub', 'Načítám…'));
+    var list = [];
+    try {
+      if (kind === 'article') { var ar = await api('/api/articles/list'); list = (Array.isArray(ar) ? ar : []).map(function (x) { return { id: x.id, title: x.title, date: String(x.date || '').slice(0, 10), sub: x.place || '', draft: x.published === false }; }); }
+      else { var ml = await api('/api/timeline/list'); list = (Array.isArray(ml) ? ml : []).map(function (x) { return { id: x.id, title: x.title, date: String(x.date || ''), sub: '', raw: x }; }); }
+    } catch (e) { box.textContent = ''; box.appendChild(el('p', 'sub', '❌ ' + e.message)); return; }
+    list.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+    function draw() {
+      box.textContent = ''; var f = q.value.trim().toLowerCase(), n = 0;
+      list.forEach(function (x) {
+        if (f && String(x.title).toLowerCase().indexOf(f) < 0) return; if (++n > 80) return;
+        var r = el('div', 'it'), t = el('div', 't'); t.appendChild(el('b', '', (x.draft ? '📝 ' : '') + (x.title || '(bez názvu)'))); t.appendChild(el('small', '', [x.date, x.sub].filter(Boolean).join(' · '))); r.appendChild(t);
+        var e = el('button', 'sec sm', '✏️ Upravit'); e.type = 'button'; e.onclick = async function () { e.disabled = true; try { var it = await loadRemote(kind, x); ov.remove(); switchTab(kind); openForm(it); } catch (er) { e.disabled = false; alert('Nepovedlo se stáhnout: ' + er.message); } };
+        var d = el('button', 'sec sm', '🗑'); d.type = 'button'; d.onclick = async function () { if (!confirm('Smazat „' + x.title + '“ na webu?\n\nSmaže se až při odeslání. V adminu půjde ještě 30 dní obnovit z koše.')) return; await put({ type: 'delete', created: Date.now(), d: { kind: kind, rid: x.id, title: x.title }, sent: false }); d.textContent = '✔ ve frontě'; d.disabled = true; drawList(); };
+        r.appendChild(e); r.appendChild(d); box.appendChild(r);
+      });
+      if (!n) box.appendChild(el('p', 'sub', 'Nic nenalezeno.'));
+    }
+    q.oninput = draw; draw();
+  }
+  async function loadRemote(kind, x) {
+    var ex = (await all()).filter(function (i) { return i.edit === x.id && !i.sent && i.type === kind; })[0]; if (ex) return ex;
+    var rec;
+    if (kind === 'article') {
+      var a = await api('/api/articles/get?id=' + encodeURIComponent(x.id));
+      rec = { type: 'article', created: Date.now(), edit: a.id, sent: false, blobs: [], urls: {}, d: { title: a.title || '', sectionId: a.sectionId || '', subsectionId: a.subsectionId || '', date: String(a.date || '').slice(0, 10) || today(), place: a.place || '', lat: a.lat != null ? a.lat : null, lng: a.lng != null ? a.lng : null, tags: (a.tags || []).join(', '), excerpt: a.excerpt || '', takeaway: a.takeaway || '', content: a.content || '', noCover: false, coverKey: a.coverUrl ? 'u:' + a.coverUrl : '', coverUrl0: a.coverUrl || '', stops: (a.stops || []).map(function (s) { return { place: s.place || '', note: s.note || '', lat: s.lat != null ? s.lat : null, lng: s.lng != null ? s.lng : null }; }), placeNote: a.placeNote || '', seriesName: a.series && a.series.name || '', seriesPart: a.series && a.series.part || 1, status: 'keep', publishAt: '' } };
+    } else {
+      var m = x.raw || {};
+      rec = { type: 'milestone', created: Date.now(), edit: m.id, sent: false, urls: {}, blobs: (m.photos || []).map(function (u) { return { url: u }; }), d: { date: String(m.date || '').slice(0, 10) || today(), title: m.title || '', text: m.text || '', linkedArticleId: m.linkedArticleId || null } };
+    }
+    rec.id = await put(rec); return rec;
+  }
+  /* ---------- Hromadné operace s fotkami: duplicity ---------- */
+  async function dhash(blob) { var bm = await createImageBitmap(blob), c = document.createElement('canvas'); c.width = 9; c.height = 8; var x = c.getContext('2d'); x.drawImage(bm, 0, 0, 9, 8); var d = x.getImageData(0, 0, 9, 8).data, bits = ''; for (var r = 0; r < 8; r++) for (var q = 0; q < 8; q++) { var i = (r * 9 + q) * 4, j = i + 4; bits += (d[i] + d[i + 1] + d[i + 2]) > (d[j] + d[j + 1] + d[j + 2]) ? '1' : '0'; } return bits; }
+  function ham(a, b) { var n = 0; for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) n++; return n; }
+  async function findDups(blobs) { var hs = []; for (var i = 0; i < blobs.length; i++) { try { hs.push(await dhash(blobs[i].thumb)); } catch (e) { hs.push(null); } } var dup = []; for (var a = 0; a < blobs.length; a++) { if (!hs[a] || dup.indexOf(a) >= 0) continue; for (var b = a + 1; b < blobs.length; b++) { if (hs[b] && dup.indexOf(b) < 0 && ham(hs[a], hs[b]) <= 5) dup.push(b); } } return dup; }
+  /* ---------- Mapa v telefonu ---------- */
+  function loadLeaflet() {
+    if (window.L) return Promise.resolve();
+    return new Promise(function (res, rej) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/vendor/leaflet/leaflet.css'; document.head.appendChild(l); var s = document.createElement('script'); s.src = '/vendor/leaflet/leaflet.js'; s.onload = res; s.onerror = function () { rej(new Error('Mapa se v telefonu ještě nestáhla — jednou ji načti s připojením (🔄 Aktualizovat).')); }; document.head.appendChild(s); });
+  }
+  var TILE_CACHE = 'zajda-tiles', TILE_MAX = 2500;
+  async function tileGet(url) {
+    if (!window.caches) { var rr = await fetch(url, { mode: 'cors' }); if (!rr.ok) throw new Error('tile'); return URL.createObjectURL(await rr.blob()); }
+    var c = await caches.open(TILE_CACHE), hit = await c.match(url);
+    if (hit) return URL.createObjectURL(await hit.blob());
+    if (!navigator.onLine) throw new Error('offline');
+    var r = await fetch(url, { mode: 'cors' }); if (!r.ok) throw new Error('tile');
+    await c.put(url, r.clone());
+    try { var ks = await c.keys(); if (ks.length > TILE_MAX) for (var i = 0; i < ks.length - TILE_MAX; i++) await c.delete(ks[i]); } catch (e) {}
+    return URL.createObjectURL(await r.blob());
+  }
+  async function openMap() {
+    var ov = overlay(96); ov.style.padding = '10px';
+    try { await loadLeaflet(); } catch (e) { var m0 = el('p', 'sub', '❌ ' + e.message); ov.appendChild(m0); var c0 = el('button', 'sec', 'Zavřít'); c0.type = 'button'; c0.onclick = function () { ov.remove(); }; ov.appendChild(c0); return; }
+    var bar = el('div', 'tools'); bar.style.marginTop = '0'; ov.appendChild(bar);
+    var mapDiv = el('div'); mapDiv.style.cssText = 'height:58vh;margin-top:8px;border-radius:12px;border:1px solid #2a2a44'; ov.appendChild(mapDiv);
+    var info = el('p', 'sub'); ov.appendChild(info);
+    var lv = cget('ofMapView', { c: [49.8, 15.5], z: 7 }), map = L.map(mapDiv).setView(lv.c, lv.z);
+    var Off = L.TileLayer.extend({ createTile: function (co, done) { var img = document.createElement('img'); tileGet(this.getTileUrl(co)).then(function (u) { img.onload = function () { done(null, img); }; img.src = u; }).catch(function () { done(null, img); }); return img; } });
+    new Off('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: '© OpenStreetMap' }).addTo(map);
+    function cnt() { if (!window.caches) { info.textContent = 'Ukládání map vyžaduje zabezpečené spojení (https).'; return; } caches.open(TILE_CACHE).then(function (c) { return c.keys(); }).then(function (k) { info.textContent = '🗺️ V telefonu je uloženo ' + k.length + ' dlaždic mapy (max ' + TILE_MAX + '). Co si prohlédneš online, zůstane k dispozici i bez signálu.'; }); }
+    cnt(); map.on('moveend', function () { try { var c = map.getCenter(); localStorage.setItem('ofMapView', JSON.stringify({ c: [c.lat, c.lng], z: map.getZoom() })); } catch (e) {} });
+    var pts = []; (await all()).filter(function (i) { return !i.sent && i.type === 'article'; }).forEach(function (i) { if (i.d.lat != null) pts.push([i.d.lat, i.d.lng, i.d.title]); (i.d.stops || []).forEach(function (s) { if (s.lat != null) pts.push([s.lat, s.lng, s.place || i.d.title]); }); });
+    pts.forEach(function (p) { L.circleMarker([p[0], p[1]], { radius: 7, color: '#ff7a45', fillOpacity: .8 }).addTo(map).bindTooltip(String(p[2] || '')); });
+    var me = null; function locate() { if (!navigator.geolocation) return; navigator.geolocation.getCurrentPosition(function (p) { var ll = [p.coords.latitude, p.coords.longitude]; if (me) me.setLatLng(ll); else me = L.circleMarker(ll, { radius: 8, color: '#38bdf8', fillOpacity: .9 }).addTo(map); map.setView(ll, Math.max(map.getZoom(), 14)); }, function () { info.textContent = 'Polohu se nepodařilo zjistit.'; }, { enableHighAccuracy: true, timeout: 15000 }); }
+    function b(l, f) { var x = el('button', 'sec sm', l); x.type = 'button'; x.onclick = f; bar.appendChild(x); }
+    b('📍 Moje poloha', locate);
+    b('⬇️ Stáhnout tuto oblast', async function () {
+      if (!navigator.onLine) { alert('Stahovat jde jen s připojením.'); return; }
+      if (!window.caches) { alert('Ukládání map tady není dostupné.'); return; }
+      var bd = map.getBounds(), z0 = Math.min(map.getZoom(), 16), plan = [], tot = 0;
+      function rng(z) { var n = Math.pow(2, z); function X(l) { return Math.floor((l + 180) / 360 * n); } function Y(la) { var r = la * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n); } return { z: z, x0: X(bd.getWest()), x1: X(bd.getEast()), y0: Y(bd.getNorth()), y1: Y(bd.getSouth()) }; }
+      for (var z = z0; z <= Math.min(z0 + 3, 16); z++) { var r = rng(z), c = (r.x1 - r.x0 + 1) * (r.y1 - r.y0 + 1); if (tot + c > 150) break; plan.push(r); tot += c; }
+      if (!plan.length) { alert('Oblast je moc velká. Přibliž mapu (nebo ji zmenši) — stáhne se nejvýš 150 dlaždic najednou, ať se zbytečně nezatěžuje server s mapami.'); return; }
+      if (!confirm('Stáhnu ' + tot + ' dlaždic (přiblížení ' + plan[0].z + '–' + plan[plan.length - 1].z + '). Pokračovat?')) return;
+      var done = 0, cache = await caches.open(TILE_CACHE);
+      for (var p = 0; p < plan.length; p++) for (var x = plan[p].x0; x <= plan[p].x1; x++) for (var y = plan[p].y0; y <= plan[p].y1; y++) {
+        var u = 'https://tile.openstreetmap.org/' + plan[p].z + '/' + x + '/' + y + '.png';
+        try { if (!(await cache.match(u))) { var rs = await fetch(u, { mode: 'cors' }); if (rs.ok) await cache.put(u, rs); await new Promise(function (r2) { setTimeout(r2, 160); }); } } catch (e) {}
+        info.textContent = '⏳ Stahuju mapu ' + (++done) + ' z ' + tot + '…';
+      }
+      cnt(); setTimeout(function () { map.invalidateSize(); map.eachLayer(function (l) { if (l.redraw) l.redraw(); }); }, 100);
+    });
+    b('🗑 Smazat stažené', async function () { if (confirm('Smazat mapy uložené v telefonu?')) { await caches.delete(TILE_CACHE); cnt(); } });
+    b('✕ Zavřít', function () { map.remove(); ov.remove(); });
+    setTimeout(function () { map.invalidateSize(); }, 200);
+  }
+  /* ---------- Záznam trasy (GPS) ---------- */
+  var trk = { w: null, wake: null };
+  function trkGet() { return cget('ofTrack', null); }
+  function trkSet(t) { try { localStorage.setItem('ofTrack', JSON.stringify(t)); } catch (e) {} }
+  function hav(a, b) { var R = 6371000, p = Math.PI / 180, dl = (b[0] - a[0]) * p, dn = (b[1] - a[1]) * p, x = Math.sin(dl / 2) * Math.sin(dl / 2) + Math.cos(a[0] * p) * Math.cos(b[0] * p) * Math.sin(dn / 2) * Math.sin(dn / 2); return 2 * R * Math.asin(Math.sqrt(x)); }
+  function trkLen(pts) { var s = 0; for (var i = 1; i < pts.length; i++) s += hav(pts[i - 1], pts[i]); return s; }
+  async function trkStart(resume) {
+    if (!navigator.geolocation) { alert('Telefon nepodporuje GPS v prohlížeči.'); return; }
+    var t = resume ? trkGet() : { name: '', started: Date.now(), pts: [] }; t.active = true; trkSet(t);
+    try { if (navigator.wakeLock) trk.wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+    trk.w = navigator.geolocation.watchPosition(function (p) {
+      if (p.coords.accuracy > 60) return; var cur = trkGet(); if (!cur || !cur.active) return; var pt = [+p.coords.latitude.toFixed(5), +p.coords.longitude.toFixed(5), Date.now()], last = cur.pts[cur.pts.length - 1];
+      if (last && hav(last, pt) < 20) return; cur.pts.push(pt); trkSet(cur); if (window.trkUi) window.trkUi();
+    }, function () {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
+    if (window.trkUi) window.trkUi();
+  }
+  function trkStop() { if (trk.w != null) navigator.geolocation.clearWatch(trk.w); trk.w = null; try { if (trk.wake) trk.wake.release(); } catch (e) {} trk.wake = null; var t = trkGet(); if (t) { t.active = false; trkSet(t); } if (window.trkUi) window.trkUi(); }
+  function trkGpx(t) { var x = '<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Zajda offline" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Trasa ' + new Date(t.started).toISOString().slice(0, 10) + '</name><trkseg>' + t.pts.map(function (p) { return '<trkpt lat="' + p[0] + '" lon="' + p[1] + '"><time>' + new Date(p[2]).toISOString() + '</time></trkpt>'; }).join('') + '</trkseg></trk></gpx>'; return new Blob([x], { type: 'application/gpx+xml' }); }
+  function dl(blob, name) { var u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 20000); }
+  async function trkToArticle(t) {
+    var pts = t.pts; if (pts.length < 2) { alert('Trasa má málo bodů.'); return; }
+    var cum = [0]; for (var i = 1; i < pts.length; i++) cum.push(cum[i - 1] + hav(pts[i - 1], pts[i])); var total = cum[cum.length - 1], want = Math.min(10, pts.length), idx = [];
+    for (var k = 0; k < want; k++) { var target = total * k / (want - 1), bi = 0; for (var j = 0; j < pts.length; j++) { if (Math.abs(cum[j] - target) < Math.abs(cum[bi] - target)) bi = j; } if (idx.indexOf(bi) < 0) idx.push(bi); }
+    var stops = []; for (var q = 0; q < idx.length; q++) { var p = pts[idx[q]], pl = ''; if (navigator.onLine) pl = await geocode(p[0], p[1]); stops.push({ place: pl, note: '', lat: p[0], lng: p[1] }); }
+    var dt = new Date(t.started), dd = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0'), mins = Math.round((pts[pts.length - 1][2] - pts[0][2]) / 60000);
+    var rec = { type: 'article', created: Date.now(), sent: false, blobs: [], urls: {}, d: { title: 'Výlet ' + dt.getDate() + '. ' + (dt.getMonth() + 1) + '. ' + dt.getFullYear(), sectionId: '', subsectionId: '', date: dd, place: stops[0].place || '', lat: stops[0].lat, lng: stops[0].lng, tags: '', excerpt: 'Trasa ' + (total / 1000).toFixed(1) + ' km, ' + (mins >= 60 ? Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min' : mins + ' min') + '.', takeaway: '', content: '<p>… </p>', noCover: false, coverKey: '', stops: stops, placeNote: '', seriesName: '', seriesPart: 1, status: 'draft', publishAt: '' } };
+    rec.id = await put(rec); switchTab('article'); openForm(rec);
+  }
+  /* ---------- Záloha / obnova ---------- */
+  async function backup() {
+    var items = (await all()).filter(function (i) { return !i.sent; }); if (!items.length) { msg('Není co zálohovat — nic nečeká na odeslání.', 'info'); return; }
+    var enc = new TextEncoder(), parts = [];
+    function u32(n) { var b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, n); return b; }
+    parts.push(enc.encode('ZOFF1\n')); var mj = enc.encode(JSON.stringify({ folders: cget('ofNewFolders', []), tpl: customTpl() })); parts.push(u32(mj.length), mj, u32(items.length));
+    items.forEach(function (it) {
+      var bl = [], c = Object.assign({}, it);
+      c.blobs = (it.blobs || []).map(function (b) { var o = Object.assign({}, b); ['src', 'full', 'thumb'].forEach(function (f) { if (b[f] instanceof Blob) { o[f] = { __blob: bl.length, type: b[f].type }; bl.push(b[f]); } }); return o; });
+      var j = enc.encode(JSON.stringify(c)); parts.push(u32(j.length), j, u32(bl.length)); bl.forEach(function (b) { parts.push(u32(b.size), b); });
+    });
+    var d = new Date(); dl(new Blob(parts, { type: 'application/octet-stream' }), 'zajda-offline-zaloha-' + d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate() + '.zoff');
+    msg('💾 Záloha (' + items.length + ' věcí) se stahuje do telefonu. Ulož ji někam bokem (Disk, e-mail…).', 'ok');
+  }
+  async function restore(file) {
+    var off = 0; async function rd(n) { var b = new Uint8Array(await file.slice(off, off + n).arrayBuffer()); off += n; return b; }
+    async function r32() { return new DataView((await rd(4)).buffer).getUint32(0); }
+    var dec = new TextDecoder(); if (dec.decode(await rd(6)) !== 'ZOFF1\n') throw new Error('To není záloha z této aplikace.');
+    var meta = JSON.parse(dec.decode(await rd(await r32()))), n = await r32(), ok = 0;
+    for (var i = 0; i < n; i++) {
+      var it = JSON.parse(dec.decode(await rd(await r32()))), nb = await r32(), bl = [];
+      for (var k = 0; k < nb; k++) { var len = await r32(); bl.push(file.slice(off, off + len)); off += len; }
+      (it.blobs || []).forEach(function (b) { ['src', 'full', 'thumb'].forEach(function (f) { if (b[f] && b[f].__blob != null) { var m = b[f]; b[f] = new Blob([bl[m.__blob]], { type: m.type }); } }); });
+      await put(it); ok++;
+    }
+    var nf = cget('ofNewFolders', []); (meta.folders || []).forEach(function (f) { if (nf.indexOf(f) < 0) nf.push(f); }); try { localStorage.setItem('ofNewFolders', JSON.stringify(nf)); var tp = customTpl(); Object.keys(meta.tpl || {}).forEach(function (k) { tp[k] = meta.tpl[k]; }); localStorage.setItem('ofTpl', JSON.stringify(tp)); } catch (e) {}
+    return ok;
+  }
+  /* ---------- Záložka Nástroje ---------- */
+  function drawTools(box, every) {
+    function card(title, open) { var d = el('details', 'card'); if (open) d.open = true; var s = el('summary', '', title); s.style.cssText = 'cursor:pointer;font-weight:700;font-size:16px'; d.appendChild(s); box.appendChild(d); return d; }
+    function btn(parent, label, fn, cls) { var b = el('button', cls || 'sec sm', label); b.type = 'button'; b.style.margin = '8px 8px 0 0'; b.onclick = fn; parent.appendChild(b); return b; }
+    var h = card('ℹ️ Jak to celé funguje', true);
+    h.appendChild(el('p', 'sub', '1) S připojením jednou stiskni 🔄 Aktualizovat — stáhnou se sekce, složky, články a mapa. 2) Offline tvoř články, fotky a milníky; všechno se ukládá samo. 3) Až budeš mít signál, stiskni 📤 Odeslat — uvidíš přehled, co poletí na web, průběh a pak odkazy do administrace, kde všechno najdeš.'));
+    var st = card('💾 Úložiště a záloha'); var si = el('p', 'sub', 'Počítám…'); st.appendChild(si);
+    (async function () { var e = {}; try { e = await navigator.storage.estimate(); } catch (x) {} var pb = 0, sentN = 0; every.forEach(function (i) { if (i.sent) sentN++; else pb += itSize(i); }); si.textContent = 'Neodeslané v telefonu: ' + mbf(pb) + (e.quota ? ' · aplikace celkem ' + mbf(e.usage) + ' z ' + mbf(e.quota) + ' (' + Math.round(e.usage / e.quota * 100) + ' %)' : '') + ' · odeslaných záznamů: ' + sentN; if (e.quota) { var bar = el('div', 'pb'); var ii = el('i'); ii.style.width = Math.max(2, Math.round(e.usage / e.quota * 100)) + '%'; bar.appendChild(ii); st.insertBefore(bar, si.nextSibling); } })();
+    btn(st, '🧹 Odebrat odeslané z telefonu', async function () { var s = every.filter(function (i) { return i.sent; }); if (!s.length) { alert('Žádné odeslané záznamy.'); return; } if (!confirm('Odebrat ' + s.length + ' odeslaných záznamů z telefonu? Na webu zůstanou.')) return; for (var i = 0; i < s.length; i++) await del(s[i].id); drawList(); });
+    btn(st, '🛡️ Chránit data před smazáním', async function () { try { var ok = navigator.storage && navigator.storage.persist ? await navigator.storage.persist() : false; alert(ok ? 'Hotovo — telefon už data sám nesmaže.' : 'Telefon to nepotvrdil (zkus aplikaci přidat na plochu).'); } catch (e) {} });
+    btn(st, '⬇️ Uložit zálohu do souboru', backup);
+    var rf = el('input'); rf.type = 'file'; rf.accept = '.zoff'; rf.style.display = 'none'; st.appendChild(rf); rf.onchange = async function () { var f = rf.files[0]; rf.value = ''; if (!f) return; try { var n = await restore(f); msg('♻️ Obnoveno ' + n + ' věcí ze zálohy.', 'ok'); drawList(); } catch (e) { msg('❌ ' + e.message, 'err'); } };
+    btn(st, '⬆️ Obnovit ze zálohy', function () { rf.click(); });
+    var tp = card('🧩 Moje šablony článků'); var tl = el('div'); tp.appendChild(tl);
+    function drawTpl() { tl.textContent = ''; var c = customTpl(), ks = Object.keys(c); if (!ks.length) tl.appendChild(el('p', 'sub', 'Zatím žádné. V editoru článku stiskni „💾 Uložit jako šablonu“ a objeví se tady i ve výběru šablon.')); ks.forEach(function (k) { var r = el('div', 'it'), t = el('div', 't'); t.appendChild(el('b', '', '⭐ ' + k)); r.appendChild(t); var x = el('button', 'sec sm', '🗑'); x.type = 'button'; x.onclick = function () { if (!confirm('Smazat šablonu?')) return; var cc = customTpl(); delete cc[k]; localStorage.setItem('ofTpl', JSON.stringify(cc)); drawTpl(); }; r.appendChild(x); tl.appendChild(r); }); }
+    drawTpl();
+    var mp = card('🗺️ Mapa v telefonu'); mp.appendChild(el('p', 'sub', 'Mapa funguje i bez signálu v oblasti, kterou sis předem prohlédl(a) nebo stáhl(a). Stahuje se jen malý výřez (max. 150 dlaždic), ať se zbytečně nezatěžují servery map. Zobrazí i místa z tvých rozepsaných článků.')); btn(mp, '🗺️ Otevřít mapu', openMap, '');
+    var tk = card('🛰️ Záznam trasy (GPS)'); var tu = el('div'); tk.appendChild(tu);
+    window.trkUi = function () {
+      if (!tu.isConnected) { window.trkUi = null; return; }
+      tu.textContent = ''; var t = trkGet(), act = t && t.active;
+      tu.appendChild(el('p', 'sub', 'Zaznamená, kudy jdeš/jedeš, a z trasy pak udělá koncept článku se zastávkami. Funguje, jen když je aplikace otevřená a displej zapnutý (displej se drží rozsvícený). Na iPhonu to prohlížeč omezuje.'));
+      if (t && t.pts && t.pts.length) tu.appendChild(el('p', '', (act ? '🔴 Nahrávám… ' : '⏹ Zastaveno · ') + t.pts.length + ' bodů · ' + (trkLen(t.pts) / 1000).toFixed(2) + ' km'));
+      if (!act) btn(tu, t && t.pts && t.pts.length ? '▶️ Pokračovat' : '▶️ Spustit záznam', function () { trkStart(!!(t && t.pts && t.pts.length)); }, '');
+      else btn(tu, '⏹ Zastavit', trkStop, '');
+      if (t && t.pts && t.pts.length > 1 && !act) { btn(tu, '✍️ Udělat z toho článek', function () { trkToArticle(t); }); btn(tu, '⬇️ GPX', function () { dl(trkGpx(t), 'trasa.gpx'); }); btn(tu, '🗑 Smazat trasu', function () { if (confirm('Smazat zaznamenanou trasu?')) { localStorage.removeItem('ofTrack'); window.trkUi(); } }); }
+      if (act && trk.w == null) { tu.appendChild(el('p', 'sub', '⚠️ Záznam byl přerušen (aplikace se zavřela).')); btn(tu, '▶️ Navázat', function () { trkStart(true); }); }
+    };
+    window.trkUi();
+  }
+  var sending = false, ORD = { photos: 0, article: 1, milestone: 2, 'delete': 3 };
+  function setProg(f, t) { var p = $('prog'); p.style.display = 'block'; p.firstChild.firstChild.style.width = Math.max(2, Math.round(f * 100)) + '%'; p.lastChild.textContent = t; }
+  function capSave(url, cap) { var id = idOf(url); if (!id || !cap) return; try { var m = JSON.parse(localStorage.getItem('photoCaptionMap') || '{}'); m[id] = cap; localStorage.setItem('photoCaptionMap', JSON.stringify(m)); } catch (e) {} }
+  async function openSend() {
     if (sending) return;
-    if (!navigator.onLine) { msg('📴 Není signál. Všechno zůstává uložené v telefonu.', 'err'); return; }
-    var ORD = { photos: 0, milestone: 1, article: 2 };
     var items = (await all()).filter(function (i) { return !i.sent; }).sort(function (a, b) { return ORD[a.type] - ORD[b.type] || a.created - b.created; });
     if (!items.length) { msg('Nic k odeslání.', 'info'); return; }
-    if (!token) { showLogin(); return; }
-    sending = true; $('sendBtn').disabled = true; var ok = 0;
-    try {
-      for (var n = 0; n < items.length; n++) {
-        var it = (await getItem(items[n].id)) || items[n]; msg('⏳ Odesílám ' + (n + 1) + ' z ' + items.length + ' (' + titleOf(it) + ')…', 'info');
-        if (it.type === 'photos') { for (var k = 0; k < it.blobs.length; k++) await up(it, k, 'main'); await syncFolders(it); }
-        else if (it.type === 'milestone') {
-          var ph = []; for (var k2 = 0; k2 < it.blobs.length; k2++) ph.push(it.blobs[k2].url ? it.blobs[k2].url : await up(it, k2, 'timeline'));
-          var r = await api('/api/timeline/create', 'POST', { date: it.d.date, title: it.d.title, text: it.d.text, photos: ph, linkedArticleId: it.d.linkedArticleId });
-          it.remote = r.id;
-        } else {
-          var tmp = document.createElement('div'); tmp.innerHTML = it.d.content; var cover = '';
-          var imgs = tmp.querySelectorAll('img[data-local],img[data-lp]'), kmap = {};
-          for (var q = 0; q < imgs.length; q++) {
-            var im2 = imgs[q], key2, u;
-            if (im2.dataset.lp) { var pr = im2.dataset.lp.split(':'); u = await lpUrl(+pr[0], +pr[1]); key2 = 'lp:' + im2.dataset.lp; im2.removeAttribute('data-lp'); }
-            else { u = await up(it, +im2.dataset.local); key2 = 'lc:' + im2.dataset.local; im2.removeAttribute('data-local'); }
-            im2.src = u; kmap[key2] = u; if (!cover) cover = u;
-          }
-          tmp.querySelectorAll('img[src]').forEach(function (x) { kmap['u:' + x.getAttribute('src')] = x.getAttribute('src'); });
-          var tg = String(it.d.tags || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
-          var ck = it.d.coverKey || (it.d.coverIdx != null && it.d.coverIdx >= 0 ? 'lc:' + it.d.coverIdx : ''); if (ck && kmap[ck]) cover = kmap[ck]; else if (!cover) { var f1 = tmp.querySelector('img[src]'); if (f1) cover = f1.getAttribute('src'); }
-          var stt = it.d.status || (it.d.publish ? 'publish' : 'draft'); if (stt === 'draft' && $('pubAll').checked) stt = 'publish';
-          var pa = '';
-          if (stt === 'schedule') { var dt = it.d.publishAt ? new Date(it.d.publishAt) : null; if (dt && !isNaN(dt)) pa = dt.toISOString(); else stt = 'draft'; }
-          var a = await api('/api/articles/create', 'POST', { title: it.d.title, content: tmp.innerHTML, sectionId: it.d.sectionId, subsectionId: it.d.subsectionId, date: it.d.date, place: it.d.place, placeNote: it.d.placeNote || '', lat: it.d.lat, lng: it.d.lng, tags: tg, excerpt: it.d.excerpt, takeaway: it.d.takeaway,
-            coverUrl: it.d.noCover ? '' : cover, stops: (it.d.stops || []).filter(function (x) { return x.lat != null; }), series: it.d.seriesName ? { name: it.d.seriesName, part: it.d.seriesPart || 1 } : null,
-            published: stt === 'publish' || stt === 'private', publishAt: pa, unlisted: stt === 'private' });
-          it.remote = a.id;
-        }
-        it.sent = true; it.blobs = []; await put(it); ok++;
-      }
-      msg('✅ Odesláno: ' + ok + ($('pubAll').checked ? '. Články jsou zveřejněné.' : '. Články jsou v adminu a na webu podle zvoleného stavu (koncept, zveřejněno, naplánováno, soukromý).'), 'ok');
-    } catch (e) { if (e && e.auth) showLogin(); else msg('❌ ' + e.message + ' — co už se odeslalo, je hotové, zbytek zůstává v telefonu.', 'err'); }
-    sending = false; $('sendBtn').disabled = false; drawList();
+    if (!navigator.onLine) { msg('📴 Není signál. Všechno zůstává uložené v telefonu.', 'err'); return; }
+    var ov = el('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:97;background:rgba(5,8,18,.97);overflow:auto;padding:14px'; document.body.appendChild(ov);
+    ov.appendChild(el('h2', '', '📤 Co se odešle na web')); ov.appendChild(el('p', 'sub', 'Pořadí: fotky → články → milníky → smazání. Odškrtni, co ještě poslat nechceš.'));
+    var checks = [], tot = el('p', 'sub');
+    function upd() { var b = 0, n = 0; checks.forEach(function (c) { if (c.cb.checked) { b += itSize(c.it); n++; } }); tot.textContent = 'Vybráno: ' + n + ' · fotky celkem přibližně ' + mbf(b) + ' (po zmenšení podle nastavení to bude míň)'; }
+    items.forEach(function (it) { var lb = el('label', 'it'); lb.style.cssText = 'display:flex;gap:10px;align-items:center;font-weight:500;margin:8px 0'; var cb = el('input'); cb.type = 'checkbox'; cb.checked = true; cb.style.width = 'auto'; cb.onchange = upd; lb.appendChild(cb); var t = el('div', 't'); t.appendChild(el('b', '', (it.type === 'article' ? '📝 ' : it.type === 'milestone' ? '🌌 ' : '') + titleOf(it))); t.appendChild(el('small', '', (it.edit ? 'změna zveřejněného · ' : '') + (itSize(it) ? mbf(itSize(it)) : '') + (it.err ? ' · ⚠️ minule: ' + it.err : ''))); lb.appendChild(t); ov.appendChild(lb); checks.push({ cb: cb, it: it }); });
+    ov.appendChild(tot); upd();
+    try { var cn = navigator.connection; if (cn && (cn.type === 'cellular' || cn.saveData)) { var w = el('p', 'sub', '📶 Pozor: jsi na mobilních datech. Fotky můžou mít desítky MB.'); w.style.color = '#fbbf24'; ov.appendChild(w); } } catch (e) {}
+    var bt = el('div', 'tools'); bt.style.marginTop = '14px'; var go = el('button', '', '📤 Odeslat vybrané'); go.type = 'button'; var cl = el('button', 'sec', 'Zrušit'); cl.type = 'button'; bt.appendChild(go); bt.appendChild(cl); ov.appendChild(bt);
+    cl.onclick = function () { ov.remove(); };
+    go.onclick = function () { var ids = checks.filter(function (c) { return c.cb.checked; }).map(function (c) { return c.it.id; }); ov.remove(); if (ids.length) send(ids); };
   }
-  $('sendBtn').onclick = send;
+  async function withRetry(fn) {
+    for (var a = 0; ; a++) { try { return await fn(); } catch (e) { if (!isNet(e) || a >= 2 || !navigator.onLine) throw e; await new Promise(function (r) { setTimeout(r, 1500 * (a + 1)); }); } }
+  }
+  async function sendOne(it, prog) {
+    if (it.type === 'photos') {
+      for (var k = 0; k < it.blobs.length; k++) { prog(k / it.blobs.length, 'fotka ' + (k + 1) + '/' + it.blobs.length); await up(it, k, 'main'); }
+      await syncFolders(it); it.n = it.blobs.length; it.d.count = it.n;
+    } else if (it.type === 'milestone') {
+      var ph = []; for (var k2 = 0; k2 < it.blobs.length; k2++) { prog(k2 / it.blobs.length, 'fotka ' + (k2 + 1) + '/' + it.blobs.length); ph.push(it.blobs[k2].url ? it.blobs[k2].url : await up(it, k2, 'timeline')); }
+      var link = it.d.linkedArticleId || null;
+      if (link && /^local:/.test(link)) { var la = await getItem(+link.slice(6)); if (!la) throw new Error('propojený článek už v telefonu není'); if (!la.remote) throw new Error('propojený článek se ještě neodeslal'); link = la.remote; }
+      var body = { date: it.d.date, title: it.d.title, text: it.d.text, photos: ph, linkedArticleId: link };
+      if (it.edit) { body.id = it.edit; await api('/api/timeline/update', 'PUT', body); it.remote = it.edit; } else { var r = await api('/api/timeline/create', 'POST', body); it.remote = r.id; }
+    } else if (it.type === 'delete') {
+      await api((it.d.kind === 'article' ? '/api/articles/delete?id=' : '/api/timeline/delete?id=') + encodeURIComponent(it.d.rid), 'DELETE');
+    } else {
+      var tmp = document.createElement('div'); tmp.innerHTML = it.d.content; var cover = '';
+      var imgs = tmp.querySelectorAll('img[data-local],img[data-lp]'), kmap = {};
+      for (var q = 0; q < imgs.length; q++) {
+        prog(q / imgs.length, 'fotka v článku ' + (q + 1) + '/' + imgs.length);
+        var im2 = imgs[q], key2, u, cap = '';
+        if (im2.dataset.lp) { var pr = im2.dataset.lp.split(':'); u = await lpUrl(+pr[0], +pr[1]); var gi = await getItem(+pr[0]); cap = gi && gi.caps && gi.caps[pr[1]] || ''; key2 = 'lp:' + im2.dataset.lp; im2.removeAttribute('data-lp'); }
+        else { u = await up(it, +im2.dataset.local); cap = it.blobs[+im2.dataset.local] && it.blobs[+im2.dataset.local].cap || ''; key2 = 'lc:' + im2.dataset.local; im2.removeAttribute('data-local'); }
+        im2.src = u; kmap[key2] = u; if (!cover) cover = u;
+        if (cap) { var fg = document.createElement('figure'); fg.style.margin = '1.2rem 0'; var fc = document.createElement('figcaption'); fc.style.cssText = 'font-size:13px;opacity:.75;text-align:center;margin-top:6px;font-style:italic'; fc.textContent = cap; var par = im2.parentNode; im2.alt = cap; if (par && par.tagName === 'P' && par.childNodes.length === 1) { par.parentNode.replaceChild(fg, par); } else { par.replaceChild(fg, im2); } fg.appendChild(im2); fg.appendChild(fc); }
+      }
+      tmp.querySelectorAll('img[src]').forEach(function (x) { kmap['u:' + x.getAttribute('src')] = x.getAttribute('src'); });
+      var tg = String(it.d.tags || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+      var ck = it.d.coverKey || (it.d.coverIdx != null && it.d.coverIdx >= 0 ? 'lc:' + it.d.coverIdx : ''); if (ck && kmap[ck]) cover = kmap[ck]; else if (it.edit && it.d.coverUrl0 && ck === 'u:' + it.d.coverUrl0) cover = it.d.coverUrl0; else if (!cover) { var f1 = tmp.querySelector('img[src]'); if (f1) cover = f1.getAttribute('src'); }
+      var stt = it.d.status || (it.d.publish ? 'publish' : 'draft'); if (stt === 'draft' && !it.edit && $('pubAll').checked) stt = 'publish';
+      var pa = '';
+      if (stt === 'schedule') { var dt = it.d.publishAt ? new Date(it.d.publishAt) : null; if (dt && !isNaN(dt)) pa = dt.toISOString(); else stt = 'draft'; }
+      var data = { title: it.d.title, content: tmp.innerHTML, sectionId: it.d.sectionId, subsectionId: it.d.subsectionId, date: it.d.date, place: it.d.place, placeNote: it.d.placeNote || '', lat: it.d.lat, lng: it.d.lng, tags: tg, excerpt: it.d.excerpt, takeaway: it.d.takeaway,
+        coverUrl: it.d.noCover ? '' : cover, stops: (it.d.stops || []).filter(function (x) { return x.lat != null; }), series: it.d.seriesName ? { name: it.d.seriesName, part: it.d.seriesPart || 1 } : null };
+      if (stt !== 'keep') { data.published = stt === 'publish' || stt === 'private'; data.publishAt = pa; data.unlisted = stt === 'private'; }
+      if (it.edit) { data.id = it.edit; await api('/api/articles/update', 'PUT', data); it.remote = it.edit; } else { var a = await api('/api/articles/create', 'POST', data); it.remote = a.id; }
+    }
+  }
+  async function send(ids) {
+    if (sending) return;
+    if (!navigator.onLine) { msg('📴 Není signál. Všechno zůstává uložené v telefonu.', 'err'); return; }
+    if (!token) { afterLogin = function () { send(ids); }; showLogin(); return; }
+    var items = (await all()).filter(function (i) { return !i.sent && (!ids || ids.indexOf(i.id) >= 0); }).sort(function (a, b) { return ORD[a.type] - ORD[b.type] || a.created - b.created; });
+    if (!items.length) { msg('Nic k odeslání.', 'info'); return; }
+    sending = true; $('sendBtn').disabled = true; $('report').style.display = 'none'; $('report').textContent = '';
+    var N = items.length, rep = [], stop = '';
+    for (var n = 0; n < N; n++) {
+      var it = (await getItem(items[n].id)) || items[n], lab = '⏳ ' + (n + 1) + ' z ' + N + ' · ' + titleOf(it);
+      setProg(n / N, lab);
+      try {
+        await withRetry(function () { return sendOne(it, function (f, t) { setProg((n + f) / N, lab + ' · ' + t); }); });
+        it.sent = true; it.err = null; if (it.type !== 'delete') { it.blobs = []; } await put(it); rep.push({ ok: true, it: it });
+      } catch (e) {
+        if (e && e.auth) { stop = 'auth'; break; }
+        it.err = (e && e.message) || 'neznámá chyba'; if (isNet(e)) it.err = 'výpadek spojení'; try { await put(it); } catch (x) {}
+        rep.push({ ok: false, it: it });
+        if (!navigator.onLine) { stop = 'offline'; break; }
+      }
+    }
+    sending = false; $('sendBtn').disabled = false; $('prog').style.display = 'none';
+    if (stop === 'auth') { afterLogin = function () { send(ids); }; showLogin(); drawList(); return; }
+    var ok = rep.filter(function (r) { return r.ok; }).length, bad = rep.length - ok, rb = $('report'); rb.style.display = 'block'; rb.textContent = '';
+    rb.appendChild(el('b', '', (bad ? '⚠️ Odesláno ' + ok + ', neodeslalo se ' + bad : '✅ Hotovo — odesláno ' + ok) + (stop === 'offline' ? ' (signál zmizel, zbytek čeká v telefonu)' : '') + '.'));
+    rep.forEach(function (r) {
+      var row = el('div'); row.style.cssText = 'margin-top:8px;font-size:15px'; var it = r.it;
+      row.appendChild(document.createTextNode((r.ok ? '✅ ' : '⚠️ ') + titleOf(it) + (r.ok ? '' : ' — ' + it.err) + ' '));
+      if (r.ok) { var a = el('a'); a.target = '_self';
+        if (it.type === 'article') { a.href = '/admin/index.html#edit=' + encodeURIComponent(it.remote); a.textContent = '→ otevřít v adminu'; }
+        else if (it.type === 'milestone') { a.href = '/admin/index.html#tool=timeline'; a.textContent = '→ Milníky v adminu'; }
+        else if (it.type === 'photos') { a.href = '/admin/index.html#tool=galleries'; a.textContent = '→ Fotky v adminu'; }
+        if (a.href) row.appendChild(a); }
+      rb.appendChild(row);
+    });
+    if (bad) { var rt = el('button', '', '🔁 Zkusit znovu neodeslané'); rt.type = 'button'; rt.style.marginTop = '10px'; var bids = rep.filter(function (r) { return !r.ok; }).map(function (r) { return r.it.id; }); rt.onclick = function () { send(bids); }; rb.appendChild(rt); }
+    msg(bad ? '⚠️ Část se neodeslala — viz přehled níže.' : '✅ Všechno je na webu. Podrobnosti níže.', bad ? 'err' : 'ok');
+    drawList();
+  }
+  $('sendBtn').onclick = openSend;
 
   (function () {
     var st = upSettings();
