@@ -1,883 +1,647 @@
 <!DOCTYPE html>
 <html lang="cs">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
-<title>Admin · Zajda</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<link rel="stylesheet" href="style.css?v=20260918">
-<script src="/error-report.js?v=1"></script>
+  <meta charset="UTF-8">
+  <title>O Zajdovi — Moje diagnóza, můj vesmír</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Kdo je Zajda — trochu cvok a občasný zapisovatel vlastního života. O člověku za blogem Moje diagnóza, můj vesmír.">
+  <link rel="canonical" href="https://zajda-web.pages.dev/about/">
+
+  <meta property="og:type" content="profile">
+  <meta property="og:site_name" content="Moje diagnóza, můj vesmír">
+  <meta property="og:title" content="O Zajdovi — Moje diagnóza, můj vesmír">
+  <meta property="og:description" content="Kdo je Zajda — trochu cvok a občasný zapisovatel vlastního života.">
+  <meta property="og:url" content="https://zajda-web.pages.dev/about/">
+  <meta property="og:image" content="https://zajda-web.pages.dev/images/og-cover.jpg">
+  <meta property="og:locale" content="cs_CZ">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="O Zajdovi — Moje diagnóza, můj vesmír">
+  <meta name="twitter:description" content="Kdo je Zajda — trochu cvok a občasný zapisovatel vlastního života.">
+  <meta name="twitter:image" content="https://zajda-web.pages.dev/images/og-cover.jpg">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/shared.css?v=20261226">
+  <style>
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Inter', system-ui, sans-serif; color: #dcdce8; line-height: 1.7; }
+
+    .back-link { position: relative; z-index: 10; pointer-events: none; max-width: 1000px; margin: 0 auto; padding: 1.5rem 1.5rem 0; }
+    .back-link a { pointer-events: auto; color: var(--mist); font-size: 0.85rem; text-decoration: none; transition: color 0.3s, text-shadow 0.3s; }
+    .back-link a:hover { color: var(--ember); text-shadow: 0 0 10px rgba(255,122,69,0.4); }
+
+    #readProg { position: fixed; top: 0; left: 0; height: 3px; width: 0; z-index: 200; background: linear-gradient(90deg, var(--ember), var(--nova), var(--aurora)); box-shadow: 0 0 10px var(--nova-dim); pointer-events: none; }
+
+    /* === 1) ÚVODNÍ KARTA === */
+    .hero {
+      position: relative; z-index: 10; max-width: 1000px; margin: 1rem auto 0; padding: 2.2rem 2.4rem;
+      display: grid; grid-template-columns: 230px 1fr; gap: 2.2rem; align-items: center;
+      background: linear-gradient(135deg, rgba(34,26,60,0.62), rgba(14,18,34,0.62)); border: 1px solid var(--panel-border); border-radius: 20px;
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 24px 60px rgba(0,0,0,0.45); overflow: hidden;
+    }
+    .hero::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, var(--ember), var(--nova), var(--aurora)); }
+    .hero::after { content: ''; position: absolute; width: 420px; height: 420px; right: -140px; top: -160px; border-radius: 50%; background: radial-gradient(circle, rgba(143,107,255,0.22), transparent 70%); pointer-events: none; }
+    .hero-photo {
+      position: relative; width: 210px; aspect-ratio: 4 / 5; margin: 0 auto; border-radius: 18px; overflow: hidden; background: #0a0720;
+      border: 1px solid rgba(255,255,255,0.16); box-shadow: 0 18px 44px rgba(0,0,0,0.5), 0 0 44px rgba(143,107,255,0.22);
+    }
+    .hero-photo img, .hero-photo svg { width: 100%; height: 100%; display: block; object-fit: cover; }
+    .hero-photo img { cursor: zoom-in; }
+    .hero-photo::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 -50px 60px rgba(5,3,15,0.35); pointer-events: none; }
+    .rk-body { animation: rk-bob 3.2s ease-in-out infinite alternate; transform-origin: 122px 92px; }
+    .rk-flame { animation: rk-flick .22s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 0; }
+    .rk-trail { animation: rk-trail 3.2s ease-in-out infinite alternate; }
+    .rk-stars circle { animation: dawn-tw 3s ease-in-out infinite; }
+    .rk-stars circle:nth-child(2n) { animation-delay: -1.2s; } .rk-stars circle:nth-child(3n) { animation-delay: -2.1s; }
+    @keyframes rk-bob { from { transform: translate(-1px, 3px); } to { transform: translate(2px, -4px); } }
+    @keyframes rk-flick { from { transform: scaleY(.82); } to { transform: scaleY(1.18); } }
+    @keyframes rk-trail { from { opacity: .55; } to { opacity: .95; } }
+    @keyframes dawn-tw { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+    .eyebrow { font: 600 0.72rem 'Space Grotesk', sans-serif; letter-spacing: .22em; text-transform: uppercase; color: var(--nova); margin-bottom: .35rem; }
+    .hero h1 {
+      font-family: 'Space Grotesk', sans-serif; font-size: clamp(2rem, 6vw, 3.4rem); font-weight: 700; letter-spacing: -0.5px; line-height: 1.1;
+      background: linear-gradient(90deg, var(--parchment) 0%, var(--ember) 40%, var(--nova) 70%, var(--aurora) 100%); background-size: 200% auto;
+      -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: 0 0 40px rgba(255,122,69,0.3);
+      animation: title-shimmer 8s ease-in-out infinite;
+    }
+    @keyframes title-shimmer { 0%, 100% { background-position: 0% center; } 50% { background-position: 100% center; } }
+    .hero-lead { color: var(--mist); font-size: 1.08rem; font-weight: 300; margin: .6rem 0 1.2rem; }
+    .hero-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .7rem; margin-bottom: 1.3rem; }
+    .stat { padding: .65rem .8rem; border: 1px solid rgba(140,150,255,0.16); border-radius: 12px; background: rgba(8,8,20,0.35); }
+    .stat b { display: block; font: 700 1.6rem/1.15 'Space Grotesk', sans-serif; color: var(--parchment); font-variant-numeric: tabular-nums; }
+    .stat span { font: 600 .66rem 'Space Grotesk', sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--mist-dim); }
+    .stat:nth-child(1) b { color: var(--ember); } .stat:nth-child(2) b { color: var(--nova); } .stat:nth-child(3) b { color: #ffd36b; } .stat:nth-child(4) b { color: var(--aurora); }
+    .stat[hidden] { display: none; }
+    .stat small { display: block; margin-top: 3px; font: 500 .68rem/1.35 'Inter', system-ui, sans-serif; color: #7c7fa6; font-variant-numeric: tabular-nums; }
+    #stRocket b { font-size: clamp(1.1rem, 2.2vw, 1.4rem); letter-spacing: -.3px; padding-top: .18rem; }
+    .hero-cta { display: flex; gap: .6rem; flex-wrap: wrap; }
+    .btn { display: inline-flex; align-items: center; gap: .4rem; padding: .55rem 1.05rem; border-radius: 999px; border: 1px solid rgba(140,150,255,0.3); color: var(--parchment); text-decoration: none; font: 600 .85rem 'Space Grotesk', sans-serif; transition: all .25s; background: rgba(8,8,20,0.35); }
+    .btn:hover { border-color: var(--nova); box-shadow: 0 0 18px var(--nova-dim); transform: translateY(-1px); }
+    .btn.primary { background: linear-gradient(90deg, rgba(255,122,69,0.9), rgba(143,107,255,0.9)); border-color: transparent; }
+    .btn.primary:hover { box-shadow: 0 0 22px var(--ember-dim); }
+
+    /* === 2) PŘÍBĚH PO KAPITOLÁCH === */
+    .container { max-width: 1000px; margin: 0 auto; padding: 1.5rem; position: relative; z-index: 10; pointer-events: none; }
+    .story-bar {
+      pointer-events: auto; position: sticky; top: 0; z-index: 30; display: flex; gap: .5rem; align-items: center; padding: .55rem .2rem; margin-bottom: 1rem;
+      background: linear-gradient(180deg, rgba(8,8,16,0.85), rgba(8,8,16,0.55)); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-radius: 12px;
+    }
+    .chips { display: flex; gap: .4rem; overflow-x: auto; flex: 1; scrollbar-width: none; padding: 2px; }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip { flex: none; padding: .35rem .8rem; border-radius: 999px; font: 600 .76rem 'Space Grotesk', sans-serif; color: var(--mist); text-decoration: none; border: 1px solid transparent; white-space: nowrap; transition: all .2s; }
+    .chip i { font-style: normal; color: var(--mist-dim); margin-right: .35rem; }
+    .chip:hover { color: var(--parchment); border-color: rgba(140,150,255,0.3); }
+    .chip.on { color: var(--parchment); border-color: var(--ember); background: rgba(255,122,69,0.12); }
+    .chip.on i { color: var(--ember); }
+    .reader-btn { flex: none; cursor: pointer; font: 600 .76rem 'Space Grotesk', sans-serif; color: var(--mist); background: rgba(8,8,20,0.5); border: 1px solid rgba(140,150,255,0.25); border-radius: 999px; padding: .38rem .85rem; }
+    .reader-btn:hover, .reader-btn[aria-pressed="true"] { color: var(--parchment); border-color: var(--nova); }
+
+    .content {
+      pointer-events: auto; background: var(--panel); border: 1px solid var(--panel-border); border-radius: 16px; padding: 2.5rem;
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 20px 50px rgba(0,0,0,0.4); position: relative; scroll-margin-top: 4rem;
+    }
+    .content::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; border-radius: 16px 16px 0 0; background: linear-gradient(90deg, var(--ember), var(--nova), var(--aurora)); opacity: 0.9; }
+    .content.chapters { background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; display: flex; flex-direction: column; gap: 1.1rem; }
+    .content.chapters::before { display: none; }
+    .content p { color: var(--mist); margin-bottom: 1.25rem; font-size: 1.125rem; font-weight: 300; }
+    .content h2 { font-family: 'Space Grotesk', sans-serif; color: var(--parchment); margin: 1.5rem 0 0.75rem; font-size: 1.5rem; font-weight: 600; text-shadow: 0 0 15px rgba(255,122,69,0.25); }
+    .content h3 { font-family: 'Space Grotesk', sans-serif; color: var(--nova); margin: 1.25rem 0 0.5rem; font-size: 1.25rem; font-weight: 600; }
+    .content img { max-width: 100%; border-radius: 12px; margin: 1.5rem 0; box-shadow: 0 4px 20px rgba(0,0,0,0.6); display: block; transition: filter 0.3s, box-shadow 0.3s, transform 0.3s; cursor: pointer; }
+    .content img:hover { filter: brightness(1.08) saturate(1.15); box-shadow: 0 6px 30px rgba(255,122,69,0.3); transform: scale(1.02); }
+    .content a { color: var(--ember); text-decoration: underline; }
+    .content a:hover { color: var(--nova); }
+    .content ul, .content ol { margin: 0.5rem 0 1.25rem 1.5rem; color: var(--mist); }
+    .content li { margin-bottom: 0.5rem; }
+    .content blockquote { border-left: 3px solid var(--ember); margin: 1rem 0; padding: 0.75rem 1.25rem; background: rgba(255,122,69,0.06); border-radius: 0 8px 8px 0; font-style: italic; color: var(--mist); }
+    .content hr { border: none; border-top: 1px solid rgba(140,150,255,0.14); margin: 1.5rem 0; }
+    .story-intro, .chapter {
+      background: var(--panel); border: 1px solid var(--panel-border); border-radius: 16px; padding: 1.8rem 2.2rem; position: relative; scroll-margin-top: 4.5rem;
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 16px 40px rgba(0,0,0,0.35);
+      opacity: 0; transform: translateY(18px); transition: opacity .7s ease, transform .7s ease;
+    }
+    .story-intro.in-view, .chapter.in-view { opacity: 1; transform: none; }
+    .chapter h2 { margin: 0 0 .8rem; font-size: 1.6rem; }
+    .chapter > :last-child, .story-intro > :last-child { margin-bottom: 0; }
+    .chap-num { position: absolute; top: .9rem; right: 1.4rem; font: 700 3.2rem/1 'Space Grotesk', sans-serif; letter-spacing: -2px; color: rgba(143,107,255,0.16); pointer-events: none; }
+
+    /* === 3) NÁHLED HVĚZDNÉ MAPY === */
+    .sec { max-width: 1000px; margin: 0 auto; padding: 1.2rem 1.5rem 0; position: relative; z-index: 10; }
+    .sec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: .8rem; }
+    .sec-head h2 { font: 600 1.5rem 'Space Grotesk', sans-serif; color: var(--parchment); text-shadow: 0 0 15px rgba(255,122,69,0.25); }
+    .sec-link { font: 600 .82rem 'Space Grotesk', sans-serif; color: var(--nova); text-decoration: none; white-space: nowrap; }
+    .sec-link:hover { text-decoration: underline; }
+    .mini-wrap { display: block; position: relative; height: 270px; border-radius: 16px; border: 1px solid var(--panel-border); overflow: hidden; text-decoration: none; cursor: pointer;
+      background: radial-gradient(60% 90% at 25% 30%, rgba(120,60,200,.22), transparent 70%), radial-gradient(55% 80% at 80% 75%, rgba(0,170,170,.16), transparent 70%), rgba(5,3,15,0.82);
+      box-shadow: 0 16px 40px rgba(0,0,0,0.4); transition: border-color .3s, box-shadow .3s; }
+    .mini-wrap:hover { border-color: var(--panel-border-hover); box-shadow: 0 16px 40px rgba(0,0,0,0.4), 0 0 28px rgba(255,122,69,0.15); }
+    .mini-wrap canvas { width: 100%; height: 100%; display: block; }
+    .mini-tip { position: absolute; transform: translate(-50%, -100%); padding: 3px 9px; border-radius: 4px; background: rgba(5,6,14,0.9); border: 1px solid rgba(95,240,220,0.4); color: #fff; font: 600 11.5px 'Space Grotesk', sans-serif; letter-spacing: .02em; pointer-events: none; opacity: 0; transition: opacity .15s; white-space: nowrap; }
+    .mini-tip.on { opacity: 1; }
+    .mini-open { position: absolute; right: 12px; bottom: 10px; font: 600 10px 'Space Grotesk', sans-serif; letter-spacing: .18em; text-transform: uppercase; color: var(--nova); pointer-events: none; }
+    .mini-cap { margin-top: .5rem; text-align: center; font-size: .8rem; color: var(--mist-dim); }
+
+    /* === 4) PODSEKCE JAKO PLANETY === */
+    .subsections { max-width: 1000px; margin: 0 auto; padding: 1.2rem 1.5rem 0; position: relative; z-index: 10; pointer-events: none; }
+    .subsections .sec-head { pointer-events: auto; }
+    .sub-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem; }
+    .planet {
+      pointer-events: auto; position: relative; text-align: center; padding: 1.4rem 1.2rem 1.1rem; border-radius: 16px; background: var(--panel); border: 1px solid var(--panel-border);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); transition: border-color .3s, box-shadow .3s, transform .3s;
+    }
+    .planet:hover { border-color: var(--panel-border-hover); box-shadow: 0 16px 40px rgba(0,0,0,0.4), 0 0 24px rgba(255,122,69,0.15); transform: translateY(-3px); }
+    .planet-orb { position: relative; width: 104px; height: 104px; margin: 0 auto .9rem; --pc: var(--ember); }
+    .planet:nth-child(3n+2) .planet-orb { --pc: var(--nova); } .planet:nth-child(3n) .planet-orb { --pc: var(--aurora); }
+    .planet-orb .globe { position: absolute; inset: 10px; border-radius: 50%; overflow: hidden; background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--pc) 70%, #fff), color-mix(in srgb, var(--pc) 35%, #0b0a1a) 70%);
+      box-shadow: 0 0 26px color-mix(in srgb, var(--pc) 55%, transparent), inset -8px -8px 18px rgba(0,0,0,0.5); }
+    .planet-orb .globe img { width: 100%; height: 100%; object-fit: cover; display: block; filter: saturate(1.05); }
+    .planet-orb .globe::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 70% 75%, rgba(0,0,0,0.45), transparent 60%); }
+    .planet-orb .orbit { position: absolute; left: -8px; right: -8px; top: 50%; height: 34px; margin-top: -17px; border: 1px solid color-mix(in srgb, var(--pc) 45%, transparent); border-radius: 50%; transform: rotate(-18deg); }
+    .planet-orb .orbit::after { content: ''; position: absolute; top: -3px; left: 50%; width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px var(--pc); animation: orb 7s linear infinite; }
+    @keyframes orb { from { left: 0%; top: 50%; } 25% { left: 50%; top: 100%; } 50% { left: 100%; top: 50%; } 75% { left: 50%; top: -6%; } to { left: 0%; top: 50%; } }
+    .planet h3 { font: 600 1.05rem 'Space Grotesk', sans-serif; color: var(--parchment); }
+    .planet-meta { font: 600 .66rem 'Space Grotesk', sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--mist-dim); margin: .15rem 0 .6rem; }
+    .planet-list { text-align: left; border-top: 1px solid rgba(140,150,255,0.12); padding-top: .5rem; }
+    .article-link { display: block; padding: 4px 0; color: var(--mist); text-decoration: none; font-size: 0.86rem; line-height: 1.35; transition: color 0.2s, text-shadow 0.2s; }
+    .article-link:hover { color: var(--ember); text-shadow: 0 0 10px rgba(255,122,69,0.4); }
+    .article-link .art-date { font-size: 0.72rem; color: var(--mist-dim); margin-left: 0.4rem; }
+    .article-link.extra { display: none; } .planet.open .article-link.extra { display: block; }
+    .planet-more { margin-top: .35rem; background: none; border: 0; color: var(--nova); font: 600 .78rem 'Space Grotesk', sans-serif; cursor: pointer; padding: 3px 0; }
+    .planet-more:hover { text-decoration: underline; }
+    .no-articles { color: var(--mist-dim); font-size: 0.85rem; padding: 4px 0; font-style: italic; }
+
+    .news-section { max-width: 1000px; margin: 0 auto; padding: 1.8rem 1.5rem 4rem; position: relative; z-index: 10; pointer-events: none; }
+    .news-section .sec-head { pointer-events: auto; }
+    .news-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.25rem; }
+    .news-card { pointer-events: auto; background: var(--panel); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--panel-border); border-radius: 14px; overflow: hidden; transition: transform 0.25s, box-shadow 0.25s, border-color 0.25s; cursor: pointer; text-decoration: none; color: inherit; display: flex; flex-direction: column; }
+    .news-card:hover { transform: translateY(-4px); box-shadow: 0 20px 45px rgba(0,0,0,0.4), 0 0 24px rgba(255,122,69,0.15); border-color: var(--panel-border-hover); }
+    .news-card img { width: 100%; height: 160px; object-fit: cover; filter: saturate(0.95) brightness(0.94); transition: filter 0.3s; }
+    .news-card:hover img { filter: saturate(1.2) brightness(1.06); }
+    .news-card .card-body { padding: 0.9rem 1.1rem; flex: 1; display: flex; flex-direction: column; }
+    .news-card h3 { font-family: 'Space Grotesk', sans-serif; color: var(--parchment); font-size: 1rem; font-weight: 600; margin-bottom: 0.4rem; }
+    .news-card .card-excerpt { color: var(--mist); font-size: 0.85rem; line-height: 1.5; flex: 1; }
+    .news-card .card-meta { color: var(--mist-dim); font-size: 0.75rem; margin-top: 0.5rem; }
+    .news-card .card-placeholder { width: 100%; height: 160px; background: linear-gradient(135deg, rgba(143,107,255,0.15), rgba(20,21,38,0.6)); display: flex; align-items: center; justify-content: center; font-size: 2rem; }
+
+    .loading { color: var(--mist-dim); text-align: center; padding: 4rem; }
+
+    /* Čtecí režim (sdílí volbu s články) — jen příběh, větší písmo, žádné okolní bloky */
+    body.reading-mode .hero-stats, body.reading-mode .hero-cta, body.reading-mode .hero::after, body.reading-mode .mini-section, body.reading-mode .subsections, body.reading-mode .news-section { display: none; }
+    body.reading-mode .hero { grid-template-columns: 1fr; text-align: center; padding: 1.4rem; }
+    body.reading-mode .hero-photo { display: none; }
+    body.reading-mode .container { max-width: 760px; padding-bottom: 4rem; }
+    body.reading-mode .content p, body.reading-mode .content li { font-size: 1.28rem; line-height: 1.95; color: #cfd2ee; }
+    body.reading-mode .story-intro, body.reading-mode .chapter { background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 1rem .2rem; }
+    body.reading-mode .chap-num { display: none; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .hero h1 { animation: none !important; }
+      .planet-orb .orbit::after, .rk-body, .rk-flame, .rk-trail, .rk-stars circle { animation: none !important; }
+      .story-intro, .chapter { opacity: 1; transform: none; transition: none; }
+    }
+    @media (max-width: 1040px) { .hero { margin-left: 1.5rem; margin-right: 1.5rem; } }
+    @media (max-width: 760px) {
+      .hero { grid-template-columns: 1fr; text-align: center; padding: 1.6rem 1.2rem; gap: 1.1rem; }
+      .hero-photo { width: 160px; }
+      #stRocket { grid-column: 1 / -1; }
+      .hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); text-align: left; }
+      .hero-cta { justify-content: center; }
+      .content { padding: 1.5rem; }
+      .story-intro, .chapter { padding: 1.3rem 1.3rem; }
+      .chap-num { font-size: 2.4rem; }
+      .news-grid { grid-template-columns: 1fr; }
+      .mini-wrap { height: 230px; }
+      .sec-head h2 { font-size: 1.25rem; }
+    }
+  </style>
+<script src="/theme.js?v=2"></script>
+  <script src="/error-report.js?v=1"></script>
 </head>
 <body>
+  <a href="#content" class="skip-link">Přeskočit na obsah</a>
 
-<div class="dash-topbar">
+  <div class="bg"></div>
+  <div class="stars" id="stars"></div>
+  <svg class="constellation-layer" id="constellationLayer"></svg>
+  <div class="lightbox-overlay" id="lightboxOverlay" onclick="this.classList.remove('open')"></div>
+  <div id="readProg"></div>
 
-<header class="dash-header">
-  <div class="brand">📊 Admin</div>
-  <button class="btn btn-red btn-sm" onclick="logout()">🚪 Odhlásit</button>
-</header>
-
-<nav class="ribbon-tabs" id="ribbonTabs">
-  <span class="ribbon-tab-indicator" id="ribbonTabIndicator"></span>
-  <button class="ribbon-tab" data-tab="galleries" onclick="showTab('galleries')">🖼️ Galerie</button>
-  <button class="ribbon-tab" data-tab="articles" onclick="showTab('articles')">📝 Články</button>
-  <button class="ribbon-tab" data-tab="quotes" onclick="showTab('quotes')">💬 Citáty</button>
-  <button class="ribbon-tab" data-tab="subsections" onclick="showTab('subsections')">📂 Struktura</button>
-  <button class="ribbon-tab" data-tab="about" onclick="showTab('about')">👤 O Zajdovi</button>
-  <button class="ribbon-tab" data-tab="reactions" onclick="showTab('reactions')">😀 Reakce</button>
-  <button class="ribbon-tab" data-tab="admin" onclick="showTab('admin')">🛠️ ADMIN</button>
-  <button class="ribbon-tab" data-tab="overview" onclick="showTab('overview')">📊 Přehledy</button>
-  <button class="ribbon-tab" data-tab="tools" onclick="showTab('tools')">🧰 Nástroje</button>
-</nav>
-
-<div class="ribbon-toolbar" id="ribbonToolbar">
-
-  <button class="btn btn-sm ribbon-reorder-toggle" id="reorderToggleBtn" onclick="toggleRibbonReorderMode()" title="Přeuspořádat tlačítka v této liště tažením myší, nebo je skrýt">↕️ Uspořádat</button>
-  <button class="btn btn-sm ribbon-reorder-toggle" onclick="restoreAllRibbonItems()" title="Vrátit všechny skryté prvky v této liště">↺ Obnovit vše</button>
-
-  <div class="ribbon-group" data-for="galleries">
-    <!-- Základní obrazovka: jen hledání + rozbalovací tlačítka + počítadlo -->
-    <input type="text" id="gallerySearch" class="form-input" data-key="gallerySearch" placeholder="🔎 Hledat podle názvu…" oninput="renderGallery()" style="max-width:170px;flex:0 1 170px">
-
-    <!-- 1) ZOBRAZENÍ — vše kolem toho, jak se galerie zobrazuje -->
-    <div class="ribbon-dropdown" data-key="viewDropdown">
-      <button class="btn btn-sm ribbon-dropdown-toggle" type="button" data-panel="viewDropdownPanel" onclick="toggleRibbonDropdown(this)">👁 Zobrazení ▾</button>
-      <div class="ribbon-dropdown-panel" id="viewDropdownPanel" hidden>
-        <div class="ribbon-dropdown-row">
-          <span class="ribbon-dropdown-row-label">Styl</span>
-          <select id="viewMode" class="ribbon-select" onchange="renderGallery()">
-            <option value="grid">Mřížka</option>
-            <option value="small">Malé náhledy</option>
-            <option value="list">Seznam</option>
-          </select>
-        </div>
-        <div class="ribbon-dropdown-row">
-          <span class="ribbon-dropdown-row-label">Řazení</span>
-          <select id="sortMode" class="ribbon-select" onchange="renderGallery()">
-            <option value="newest">Nejnovější</option>
-            <option value="oldest">Nejstarší</option>
-            <option value="name">Podle názvu</option>
-            <option value="size">Podle velikosti</option>
-            <option value="resolution">Podle rozlišení</option>
-          </select>
-        </div>
-        <div class="ribbon-dropdown-row">
-          <label class="ribbon-label" style="display:flex;align-items:center;gap:0.3rem;cursor:pointer;user-select:none">
-            <input type="checkbox" id="exifToggle" onchange="toggleExifDisplay()"> 📷 Zobrazovat EXIF údaje
-          </label>
-        </div>
-      </div>
-    </div>
-
-    <!-- 2) SLOŽKY — vše kolem virtuálních složek -->
-    <div class="ribbon-dropdown" data-key="folderDropdown">
-      <button class="btn btn-sm ribbon-dropdown-toggle" type="button" data-panel="folderDropdownPanel" onclick="toggleRibbonDropdown(this)">📁 Složky ▾</button>
-      <div class="ribbon-dropdown-panel" id="folderDropdownPanel" hidden>
-        <div class="ribbon-dropdown-row">
-          <span class="ribbon-dropdown-row-label">Filtr</span>
-          <select id="folderFilter" class="ribbon-select" onchange="renderGallery()" title="Filtr podle složky">
-            <option value="">📁 Všechny složky</option>
-          </select>
-        </div>
-        <div class="ribbon-dropdown-row" style="flex-wrap:wrap">
-          <button class="btn btn-sm" onclick="openNewFolderModal()" title="Založit novou (prázdnou) složku">➕ Nová</button>
-          <button class="btn btn-sm" onclick="deleteEmptyFolder()" title="Smazat aktuálně vybranou prázdnou složku">🗑 Smazat prázdnou</button>
-          <button class="btn btn-sm" onclick="openMoveToFolderModal()" title="Přesunout vybrané fotky do složky">➡️ Přesunout vybrané sem</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- 3) NAHRÁT FOTKY — vše kolem nahrávání -->
-    <div class="ribbon-dropdown" data-key="uploadDropdown">
-      <button class="btn btn-blue btn-sm ribbon-dropdown-toggle" type="button" data-panel="uploadDropdownPanel" onclick="toggleRibbonDropdown(this)">⬆️ Nahrát fotky ▾</button>
-      <div class="ribbon-dropdown-panel" id="uploadDropdownPanel" hidden>
-        <div class="ribbon-dropdown-row">
-          <span class="ribbon-dropdown-row-label">Kvalita</span>
-          <select id="upResSelect" class="ribbon-select" onchange="quickSaveUploadSetting()" title="Max. rozlišení nahrávaných fotek">
-            <option value="1000">1000 px</option>
-            <option value="2000">2000 px</option>
-            <option value="4000">4000 px</option>
-            <option value="0">Originál</option>
-          </select>
-          <select id="upQualitySelect" class="ribbon-select" onchange="quickSaveUploadSetting()" title="Kvalita komprese">
-            <option value="0.7">70 %</option>
-            <option value="0.85">85 %</option>
-            <option value="0.95">95 %</option>
-            <option value="0.99">99 %</option>
-          </select>
-        </div>
-        <div class="ribbon-dropdown-row">
-          <span class="ribbon-dropdown-row-label">Do složky</span>
-          <input type="text" id="uploadFolderInput" class="form-input" list="folderSuggestions" placeholder="Volitelné">
-          <datalist id="folderSuggestions"></datalist>
-        </div>
-        <div class="ribbon-dropdown-row" style="flex-wrap:wrap">
-          <button class="btn btn-blue btn-sm" data-key="upload" onclick="$('fileInput').click()">⬆️ Z počítače</button>
-          <input type="file" id="fileInput" multiple accept="image/*" style="display:none" onchange="uploadFiles(this)">
-          <button class="btn btn-sm" onclick="openUploadSettings()">⚙️ Výchozí nastavení</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- 4) UPRAVIT — výběr + hromadné úpravy vybraných fotek -->
-    <div class="ribbon-dropdown" data-key="editDropdown">
-      <button class="btn btn-sm ribbon-dropdown-toggle" type="button" data-panel="editDropdownPanel" onclick="toggleRibbonDropdown(this)">✏️ Upravit ▾</button>
-      <div class="ribbon-dropdown-panel" id="editDropdownPanel" hidden>
-        <div class="ribbon-dropdown-row" style="flex-wrap:wrap">
-          <button class="btn btn-sm" onclick="selectAllVisiblePhotos()" title="Vybere všechny fotky podle aktuálního filtru">☑️ Vybrat vše</button>
-          <button class="btn btn-sm" onclick="clearPhotoSelection()">◻️ Zrušit výběr</button>
-        </div>
-        <div class="ribbon-dropdown-row" style="flex-wrap:wrap">
-          <button class="btn btn-sm" onclick="openBulkEditModal()" title="Změnit rozlišení/kvalitu u všech vybraných najednou">🔧 Upravit vybrané (rozlišení/kvalita)</button>
-          <button class="btn btn-sm" onclick="openMoveToFolderModal()" title="Přesunout vybrané fotky do složky">📁 Přesunout do složky</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- 5) NÁSTROJE — údržba galerie (duplicity, export, mazání) -->
-    <div class="ribbon-dropdown" data-key="toolsDropdown">
-      <button class="btn btn-sm ribbon-dropdown-toggle" type="button" data-panel="toolsDropdownPanel" onclick="toggleRibbonDropdown(this)">🧰 Nástroje ▾</button>
-      <div class="ribbon-dropdown-panel" id="toolsDropdownPanel" hidden>
-        <div class="ribbon-dropdown-row" style="flex-wrap:wrap">
-          <button class="btn btn-sm" onclick="findDuplicatePhotos()" title="Najde fotky se stejnou velikostí souboru">🔍 Najít duplicity</button>
-          <button class="btn btn-sm" onclick="downloadSelectedAsZip()" title="Stáhne vybrané fotky jako jeden ZIP soubor">⬇️ Stáhnout vybrané (ZIP)</button>
-          <button class="btn btn-red btn-sm" onclick="bulkDelete()" title="Smaže vybrané fotky">🗑 Smazat vybrané</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="ribbon-sep" data-key="sep4"></div>
-    <span class="pill" id="galleryCountPill" data-key="countPill">0 fotek</span>
+  <div class="back-link">
+    <a href="/">← Zpět na hlavní stránku</a>
   </div>
 
-  <div class="ribbon-group" data-for="articles">
-    <button class="btn btn-blue btn-sm" data-key="newArticle" onclick="resetArticleForm()">➕ Nový článek</button>
-    <button class="btn btn-sm" data-key="previewArticle" onclick="previewArticle()">👁 Náhled</button>
-    <button class="btn btn-sm" data-key="selectAllArticles" onclick="selectAllArticles()">☑️ Vybrat vše</button>
-    <button class="btn btn-sm" data-key="selectNoneArticles" onclick="clearArticleSelection()">◻️ Zrušit výběr</button>
-  </div>
-
-  <div class="ribbon-group" data-for="quotes">
-    <span class="ribbon-label" data-key="quotesLabel">Správa citátů</span>
-  </div>
-
-  <div class="ribbon-group" data-for="subsections">
-    <span class="ribbon-label" data-key="subsectionsLabel">Správa podsekcí a coverů</span>
-  </div>
-
-  <div class="ribbon-group" data-for="about">
-    <button class="btn btn-green btn-sm" data-key="saveAbout" onclick="saveAbout()">💾 Uložit</button>
-  </div>
-
-  <div class="ribbon-group" data-for="admin">
-    <button class="btn btn-sm" data-key="refreshAdmin" onclick="loadAdminUsers()">🔄 Obnovit</button>
-    <span class="ribbon-label" data-key="adminLabel">Nastavení webu, komentáře, zprávy a přístupy</span>
-  </div>
-  <div class="ribbon-group" data-for="overview">
-    <button class="btn btn-sm" data-key="refreshOverview" onclick="loadAdminUsage(); if (typeof loadSystemStatus === 'function') loadSystemStatus()">🔄 Obnovit</button>
-    <span class="ribbon-label" data-key="overviewLabel">Přehledy: stav obsahu, využití a návštěvnost</span>
-  </div>
-  <div class="ribbon-group" data-for="tools">
-    <span class="ribbon-label" data-key="toolsLabel">Zálohy, diagnostika a údržba</span>
-  </div>
-
-</div>
-
-</div>
-
-<main class="dash-content">
-
-  <section id="galleries" class="section">
-    <div id="galleryGrid" class="gallery-grid"></div>
-  </section>
-
-  <section id="articles" class="section">
-    <div class="form-card">
-      <div class="form-row">
-        <input type="text" id="artTitle" class="form-input" placeholder="Nadpis článku">
-      </div>
-      <div class="form-row">
-        <select id="artSection" class="form-select" onchange="loadArtSubsections()">
-          <option value="">— Sekce —</option>
-          <option value="about">O Zajdovi</option>
-        </select>
-        <select id="artSubsection" class="form-select">
-          <option value="">— Podsekce —</option>
-        </select>
-        <input type="date" id="artDate" class="form-input">
-        <input type="text" id="artPlace" class="form-input" placeholder="Místo">
-        <input type="text" id="artTags" class="form-input" placeholder="Štítky (oddělené čárkou, např. cesty, léčba)" title="Max 8 štítků">
-        <select id="artStatus" class="form-select" onchange="onArticleStatusChange()" title="Kdy se článek zveřejní">
-          <option value="now">✅ Publikovat hned</option>
-          <option value="draft">📝 Uložit jako koncept (skrytý)</option>
-          <option value="private">🔒 Soukromý (jen přes odkaz)</option>
-          <option value="schedule">🕒 Naplánovat publikování</option>
-        </select>
-        <span id="artPublishAtWrap" style="display:none"><input type="datetime-local" id="artPublishAt" class="form-input"></span>
-      </div>
-      <div class="form-row">
-        <textarea id="artExcerpt" class="form-input" rows="2" placeholder="Krátký popis (pro seznam článků, sdílení a vyhledávače — nepovinné, jinak se použije začátek textu)" style="resize:vertical;flex:1"></textarea>
-      </div>
-      <div class="form-row">
-        <input id="artTakeaway" class="form-input" maxlength="220" placeholder="💭 Co mi ta cesta dala — jedna věta na konec článku (nepovinné)" style="flex:1">
-      </div>
-      <div class="form-row" style="align-items:center">
-        <label style="min-width:110px">Titulní fotka</label>
-        <div id="artCoverPreview" style="width:90px;height:60px;border-radius:6px;background:var(--surface-2);border:1px solid var(--border-soft);background-size:cover;background-position:center;flex-shrink:0"></div>
-        <button type="button" class="btn btn-sm" onclick="pickArticleCover()">🖼️ Vybrat z galerie</button>
-        <button type="button" class="btn btn-sm" onclick="clearArticleCover()">✖ Zrušit</button>
-        <input type="hidden" id="artCoverUrl" value="">
-      </div>
-
-      <div class="editor-toolbar" data-for="wysiwyg" data-for="wysiwyg">
-        <button data-key="bold" onclick="toggleBold()" title="Tučně"><b>B</b></button>
-        <button data-key="italic" onclick="toggleItalic()" title="Kurzíva"><i>I</i></button>
-        <button data-key="underline" onclick="toggleUnderline()" title="Podtržení"><u>U</u></button>
-        <button data-key="strike" onclick="toggleStrike()" title="Přeškrtnuté"><s>S</s></button>
-        <div class="sep"></div>
-        <select data-key="fontSize" onchange="setFontSize(this.value)" title="Velikost">
-          <option value="">Velikost</option>
-          <option value="1">Malé</option>
-          <option value="3">Normální</option>
-          <option value="5">Velké</option>
-          <option value="7">Obří</option>
-        </select>
-        <select data-key="heading" onchange="setHeading(this.value)" title="Formát">
-          <option value="">Formát</option>
-          <option value="P">Odstavec</option>
-          <option value="H1">Nadpis 1</option>
-          <option value="H2">Nadpis 2</option>
-          <option value="H3">Nadpis 3</option>
-          <option value="BLOCKQUOTE">Citace</option>
-          <option value="PRE">Kód</option>
-        </select>
-        <div class="sep"></div>
-        <input type="color" onchange="setForeColor(this.value)" title="Barva textu" class="color-picker">
-        <input type="color" onchange="setBackColor(this.value)" title="Barva pozadí" class="color-picker">
-        <div class="sep"></div>
-        <button data-key="alignLeft" onclick="alignLeft()" title="Vlevo">⬅️</button>
-        <button data-key="alignCenter" onclick="alignCenter()" title="Na střed">↔️</button>
-        <button data-key="alignRight" onclick="alignRight()" title="Vpravo">➡️</button>
-        <button data-key="alignJustify" onclick="alignJustify()" title="Do bloku">☰</button>
-        <div class="sep"></div>
-        <button data-key="bullet" onclick="insertBullet()" title="Odrážky">• List</button>
-        <button data-key="number" onclick="insertNumber()" title="Číslovaný seznam">1. List</button>
-        <button data-key="indentLess" onclick="indentLess()" title="Zmenšit odsazení">⇤</button>
-        <button data-key="indentMore" onclick="indentMore()" title="Zvětšit odsazení">⇥</button>
-        <div class="sep"></div>
-        <button data-key="imgLeft" onclick="insertImgTo('artEditor','left')" title="Obrázek vlevo">🖼️⬅</button>
-        <button data-key="imgCenter" onclick="insertImgTo('artEditor','center')" title="Obrázek na střed">🖼️↔</button>
-        <button data-key="imgRight" onclick="insertImgTo('artEditor','right')" title="Obrázek vpravo">🖼️➡</button>
-        <button data-key="photoStory" onmousedown="event.preventDefault()" onclick="insertPhotoStory()" title="Fotky vedle sebe, přes celou šířku nebo Před/Po">📷 Fotky vedle sebe</button>
-        <button data-key="media" onmousedown="event.preventDefault()" onclick="insertMedia()" title="Vložit video (YouTube) nebo zvuk">🎧 Zvuk/video</button>
-        <button data-key="deleteImg" onclick="deleteSelectedImg()" title="Smazat obrázek">🗑️🖼️</button>
-        <button data-key="moveImgUp" onclick="moveImageUp()" title="Obrázek nahoru">🖼️↑</button>
-        <button data-key="moveImgDown" onclick="moveImageDown()" title="Obrázek dolů">🖼️↓</button>
-        <div class="sep"></div>
-        <button data-key="link" onclick="insertLink()" title="Vložit odkaz">🔗</button>
-        <button data-key="unlink" onclick="unlink()" title="Zrušit odkaz">🔗✖</button>
-        <button data-key="hr" onclick="insertHR()" title="Vodorovná čára">―</button>
-        <button data-key="clearFormat" onclick="clearFormat()" title="Vymazat formátování">🧹</button>
-        <div class="sep"></div>
-        <button data-key="undo" onclick="editorUndo()" title="Zpět">↶</button>
-        <button data-key="redo" onclick="editorRedo()" title="Vpřed">↷</button>
-        <div class="sep"></div>
-        <button class="toolbar-reorder-btn" onclick="toggleToolbarReorderMode(this.closest('.editor-toolbar'))" title="Přeuspořádat nebo skrýt tlačítka">↕️ Uspořádat</button>
-        <button class="toolbar-reorder-btn" onclick="restoreAllToolbarItems('wysiwyg')" title="Vrátit všechna skrytá tlačítka">↺ Obnovit</button>
-      </div>
-      <div id="artEditor" contenteditable="true"></div>
-      <div id="articleWordCount" style="font-size:11.5px;color:var(--text-faint);font-family:var(--font-mono);margin:0.4rem 0 0 2px"></div>
-
-      <div class="form-row" style="margin-top:1rem">
-        <button id="artSubmitBtn" class="btn btn-blue" onclick="createArticle()">Vytvořit článek</button>
-      </div>
+  <section class="hero" id="hero">
+    <div class="hero-photo" id="heroPhoto">
+      <svg viewBox="0 0 200 250" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Raketa stoupající nad planetou">
+        <defs>
+          <linearGradient id="rkSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070416"/><stop offset=".55" stop-color="#1d1145"/><stop offset="1" stop-color="#5b2a72"/></linearGradient>
+          <linearGradient id="rkEarth" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c3a63"/><stop offset=".3" stop-color="#0f1f3d"/><stop offset="1" stop-color="#050a18"/></linearGradient>
+          <linearGradient id="rkRim" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2fe6c9" stop-opacity="0"/><stop offset=".5" stop-color="#7ff3e4"/><stop offset="1" stop-color="#2fe6c9" stop-opacity="0"/></linearGradient>
+          <linearGradient id="rkTrail" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".5" stop-color="#ffb46b" stop-opacity=".5"/><stop offset="1" stop-color="#ff7a45" stop-opacity="0"/></linearGradient>
+          <linearGradient id="rkBody" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c9d0ff"/><stop offset=".45" stop-color="#fff"/><stop offset="1" stop-color="#aab2e8"/></linearGradient>
+          <linearGradient id="rkFlame" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6c8"/><stop offset=".4" stop-color="#ffb04d"/><stop offset="1" stop-color="#ff5a2d" stop-opacity="0"/></linearGradient>
+          <radialGradient id="rkHalo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ff9a55" stop-opacity=".5"/><stop offset="1" stop-color="#ff9a55" stop-opacity="0"/></radialGradient>
+          <filter id="rkBlur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+        </defs>
+        <rect width="200" height="250" fill="url(#rkSky)"/>
+        <g class="rk-stars" fill="#fff">
+          <circle cx="24" cy="30" r="1"/><circle cx="160" cy="22" r="1.2"/><circle cx="178" cy="70" r=".9"/><circle cx="52" cy="62" r=".8"/><circle cx="100" cy="18" r=".8"/><circle cx="18" cy="104" r=".8"/><circle cx="140" cy="56" r=".7"/><circle cx="84" cy="44" r=".6"/><circle cx="188" cy="118" r=".7"/><circle cx="40" cy="140" r=".6"/>
+        </g>
+        <circle cx="122" cy="100" r="60" fill="url(#rkHalo)"/>
+        <g class="rk-trail">
+          <path d="M113 112 Q 90 152 60 214" stroke="url(#rkTrail)" stroke-width="12" stroke-linecap="round" fill="none" filter="url(#rkBlur)"/>
+          <path d="M113 112 Q 90 152 60 214" stroke="url(#rkTrail)" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+        </g>
+        <circle cx="100" cy="345" r="168" fill="url(#rkEarth)"/>
+        <circle cx="100" cy="345" r="168" fill="none" stroke="url(#rkRim)" stroke-width="2.4"/>
+        <circle cx="100" cy="345" r="172" fill="none" stroke="#2fe6c9" stroke-opacity=".22" stroke-width="7" filter="url(#rkBlur)"/>
+        <g class="rk-body">
+          <g transform="translate(122 92) rotate(28)">
+            <path class="rk-flame" d="M-5.5 20 Q 0 58 5.5 20 Z" fill="url(#rkFlame)"/>
+            <path d="M-9 8 L-18 25 L-9 20 Z M9 8 L18 25 L9 20 Z" fill="#8f6bff"/>
+            <path d="M0 -27 C 7 -17 9 -5 9 8 L9 20 L-9 20 L-9 8 C -9 -5 -7 -17 0 -27 Z" fill="url(#rkBody)"/>
+            <path d="M0 -27 C 4 -22 6 -18 7.4 -13 L-7.4 -13 C -6 -18 -4 -22 0 -27 Z" fill="#ff7a45"/>
+            <circle cx="0" cy="-2" r="4.4" fill="#2fe6c9" stroke="#5a4fb0" stroke-width="1.4"/>
+            <rect x="-5" y="20" width="10" height="3" rx="1" fill="#6b6fa0"/>
+          </g>
+        </g>
+      </svg>
     </div>
-
-    <div id="articleBulkBar" class="hidden" style="display:none;align-items:center;gap:0.5rem;margin-top:1.5rem;padding:0.75rem 1rem;background:var(--surface-2);border-radius:var(--r-md);border:1px solid var(--border-soft)">
-      <span id="articleBulkCount" style="color:var(--text-muted);font-size:13px;font-family:var(--font-mono)"></span>
-      <button class="btn btn-green btn-sm" onclick="bulkPublishArticles(true)">✅ Publikovat vybrané</button>
-      <button class="btn btn-sm" onclick="bulkPublishArticles(false)">⏸ Skrýt vybrané</button>
-      <button class="btn btn-red btn-sm" onclick="bulkDeleteArticles()">🗑 Smazat vybrané</button>
-    </div>
-    <div id="articleList" style="margin-top:1rem"></div>
-  </section>
-
-  <section id="quotes" class="section">
-    <div class="form-card">
-      <div class="form-row">
-        <input type="text" id="qText" class="form-input" placeholder="Text citátu" style="flex:2">
-        <input type="text" id="qAuthor" class="form-input" placeholder="Autor">
-        <button class="btn btn-blue" onclick="createQuote()">➕ Přidat</button>
+    <div class="hero-main">
+      <p class="eyebrow">✦ Kdo je za tím vším</p>
+      <h1 id="pageTitle">O Zajdovi</h1>
+      <p class="hero-lead">Trochu cvok a občasný zapisovatel vlastního života.</p>
+      <div class="hero-stats" id="heroStats">
+        <div class="stat" id="stRocket" hidden title="Estimate: mission elapsed time × orbital velocity 7.8 km/s"><b id="rkKm">0</b><span>km from launch</span><small id="rkT"></small></div>
+        <div class="stat" id="stArticles" hidden><b data-n>0</b><span>příběhů</span></div>
+        <div class="stat" id="stPlaces" hidden><b data-n>0</b><span>míst</span></div>
+        <div class="stat" id="stMiles" hidden><b data-n>0</b><span>milníků</span></div>
       </div>
-    </div>
-    <div style="margin:0 0 .75rem"><button class="btn btn-sm" onclick="auditQuotes()">🔎 Najít cizí soubory v úložišti citátů</button><div id="quoteAudit" style="font-size:13px;margin-top:.5rem"></div></div>
-    <table class="data-table">
-      <thead><tr><th>Citát</th><th>Autor</th><th></th></tr></thead>
-      <tbody id="quoteTableBody"></tbody>
-    </table>
-  </section>
-
-  <section id="subsections" class="section">
-    <h3 style="color:#ffcc66;margin:0 0 0.75rem">Hlavní sekce</h3>
-    <p style="color:var(--text-muted);font-size:13px;margin-bottom:0.75rem">
-      "O Zajdovi" tady záměrně není — má vlastní stránku a nejde smazat ani přejmenovat odsud.
-      Sekci, ve které jsou ještě podsekce nebo články, nejde smazat — nejdřív je přesuň jinam.
-    </p>
-    <button class="btn btn-red" onclick="repairMainSections()" style="margin-bottom:0.75rem">🛠️ Opravit hlavní sekce (jednorázově)</button>
-    <button class="btn btn-blue" onclick="downloadBackup()" style="margin-bottom:0.75rem;margin-left:0.5rem">💾 Stáhnout zálohu všeho</button>
-    <div class="form-card">
-      <div class="form-row">
-        <input type="text" id="msName" class="form-input" placeholder="Název sekce (česky)">
-        <input type="text" id="msNameEn" class="form-input" placeholder="Název anglicky (nepovinné)">
-        <button class="btn btn-blue" onclick="createMainSection()">➕ Přidat sekci</button>
-      </div>
-    </div>
-    <table class="data-table">
-      <thead><tr><th>Název</th><th>Anglicky</th><th>Pořadí</th><th></th></tr></thead>
-      <tbody id="mainSectionTableBody"></tbody>
-    </table>
-
-    <div class="form-card" style="margin-top:1.5rem">
-      <div class="form-row">
-        <select id="ssSection" class="form-select">
-          <option value="">— Sekce —</option>
-          <option value="about">O Zajdovi</option>
-        </select>
-        <input type="text" id="ssName" class="form-input" placeholder="Název podsekce">
-        <input type="number" id="ssOrder" class="form-input" placeholder="Pořadí" value="0" style="max-width:100px">
-        <button class="btn btn-blue" onclick="createSubsection()">➕ Přidat</button>
-      </div>
-    </div>
-
-    <h3 style="color:#ffcc66;margin:1.5rem 0 0.75rem">Covery sekcí</h3>
-    <div id="sectionCovers"></div>
-
-    <h3 style="color:#ffcc66;margin:1.5rem 0 0.75rem">Podsekce</h3>
-    <div id="subsectionsSummary" style="color:var(--text-muted);font-size:13px;margin-bottom:0.75rem;font-family:var(--font-mono)"></div>
-    <table class="data-table subsections-table">
-      <thead><tr><th>Sekce</th><th>Podsekce</th><th>Slug</th><th>Pořadí</th><th>Řazení článků</th><th>Články</th><th></th></tr></thead>
-      <tbody id="subsectionTableBody"></tbody>
-    </table>
-  </section>
-
-  <section id="about" class="section">
-    <div class="form-card">
-      <div class="form-row">
-        <input type="text" id="aboutTitle" class="form-input" placeholder="Nadpis">
-      </div>
-      <div class="form-row" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:.2rem 0 .9rem">
-        <img id="aboutPhotoPrev" alt="" style="display:none;width:64px;height:80px;object-fit:cover;border-radius:8px;border:1px solid #444">
-        <button type="button" class="btn btn-sm" onclick="document.getElementById('aboutPhotoInput').click()">📷 Portrét nahoře na stránce</button>
-        <button type="button" class="btn btn-sm" id="aboutPhotoDel" style="display:none" onclick="removeAboutPhoto()">✖ Odstranit</button>
-        <input type="file" id="aboutPhotoInput" accept="image/*" hidden onchange="uploadAboutPhoto(this)">
-        <span id="aboutPhotoHint" style="font-size:.8rem;opacity:.7">Bez fotky se ukáže animovaná raketa.</span>
-      </div>
-
-      <div class="editor-toolbar" data-for="wysiwyg">
-        <button data-key="bold" onclick="toggleBold()" title="Tučně"><b>B</b></button>
-        <button data-key="italic" onclick="toggleItalic()" title="Kurzíva"><i>I</i></button>
-        <button data-key="underline" onclick="toggleUnderline()" title="Podtržení"><u>U</u></button>
-        <button data-key="strike" onclick="toggleStrike()" title="Přeškrtnuté"><s>S</s></button>
-        <div class="sep"></div>
-        <select data-key="fontSize" onchange="setFontSize(this.value)" title="Velikost">
-          <option value="">Velikost</option>
-          <option value="1">Malé</option>
-          <option value="3">Normální</option>
-          <option value="5">Velké</option>
-          <option value="7">Obří</option>
-        </select>
-        <select data-key="heading" onchange="setHeading(this.value)" title="Formát">
-          <option value="">Formát</option>
-          <option value="P">Odstavec</option>
-          <option value="H1">Nadpis 1</option>
-          <option value="H2">Nadpis 2</option>
-          <option value="H3">Nadpis 3</option>
-          <option value="BLOCKQUOTE">Citace</option>
-          <option value="PRE">Kód</option>
-        </select>
-        <div class="sep"></div>
-        <input type="color" onchange="setForeColor(this.value)" title="Barva textu" class="color-picker">
-        <input type="color" onchange="setBackColor(this.value)" title="Barva pozadí" class="color-picker">
-        <div class="sep"></div>
-        <button data-key="alignLeft" onclick="alignLeft()" title="Vlevo">⬅️</button>
-        <button data-key="alignCenter" onclick="alignCenter()" title="Na střed">↔️</button>
-        <button data-key="alignRight" onclick="alignRight()" title="Vpravo">➡️</button>
-        <button data-key="alignJustify" onclick="alignJustify()" title="Do bloku">☰</button>
-        <div class="sep"></div>
-        <button data-key="bullet" onclick="insertBullet()" title="Odrážky">• List</button>
-        <button data-key="number" onclick="insertNumber()" title="Číslovaný seznam">1. List</button>
-        <button data-key="indentLess" onclick="indentLess()" title="Zmenšit odsazení">⇤</button>
-        <button data-key="indentMore" onclick="indentMore()" title="Zvětšit odsazení">⇥</button>
-        <div class="sep"></div>
-        <button data-key="imgLeft" onclick="insertImgTo('aboutEditor','left')" title="Obrázek vlevo">🖼️⬅</button>
-        <button data-key="imgCenter" onclick="insertImgTo('aboutEditor','center')" title="Obrázek na střed">🖼️↔</button>
-        <button data-key="imgRight" onclick="insertImgTo('aboutEditor','right')" title="Obrázek vpravo">🖼️➡</button>
-        <button data-key="deleteImg" onclick="deleteSelectedImg()" title="Smazat obrázek">🗑️🖼️</button>
-        <button data-key="moveImgUp" onclick="moveImageUp()" title="Obrázek nahoru">🖼️↑</button>
-        <button data-key="moveImgDown" onclick="moveImageDown()" title="Obrázek dolů">🖼️↓</button>
-        <div class="sep"></div>
-        <button data-key="link" onclick="insertLink()" title="Vložit odkaz">🔗</button>
-        <button data-key="unlink" onclick="unlink()" title="Zrušit odkaz">🔗✖</button>
-        <button data-key="hr" onclick="insertHR()" title="Vodorovná čára">―</button>
-        <button data-key="clearFormat" onclick="clearFormat()" title="Vymazat formátování">🧹</button>
-        <div class="sep"></div>
-        <button data-key="undo" onclick="editorUndo()" title="Zpět">↶</button>
-        <button data-key="redo" onclick="editorRedo()" title="Vpřed">↷</button>
-        <div class="sep"></div>
-        <button class="toolbar-reorder-btn" onclick="toggleToolbarReorderMode(this.closest('.editor-toolbar'))" title="Přeuspořádat nebo skrýt tlačítka">↕️ Uspořádat</button>
-        <button class="toolbar-reorder-btn" onclick="restoreAllToolbarItems('wysiwyg')" title="Vrátit všechna skrytá tlačítka">↺ Obnovit</button>
-      </div>
-      <div id="aboutEditor" contenteditable="true"></div>
-    </div>
-
-    <h3 style="color:#ffcc66;margin:1.5rem 0 0.75rem">Náhled</h3>
-    <div id="aboutPreview" class="form-card"></div>
-  </section>
-
-  <section id="reactions" class="section">
-    <h3 style="margin-bottom:0.5rem">😀 Nastavení reakcí</h3>
-    <p style="color:var(--text-muted);font-size:13px;margin-bottom:1rem">
-      Tyhle reakce se zobrazují pod každým článkem na veřejném webu. "Klíč" je interní
-      identifikátor (nezobrazuje se nikde návštěvníkům) — pokud u existující reakce
-      změníš jen emoji nebo text, dosavadní nasbírané počty zůstanou zachované. Pokud
-      klíč smažeš/změníš, začíná se počítat od nuly.
-    </p>
-    <div id="reactionConfigList" class="form-card"></div>
-    <div style="display:flex;gap:0.5rem;margin:0.75rem 0 2rem">
-      <button class="btn btn-sm" onclick="addReactionRow()">➕ Přidat reakci</button>
-      <button class="btn btn-blue" onclick="saveReactionConfig()">💾 Uložit reakce</button>
-      <span id="reactionConfigStatus" style="color:var(--text-faint);font-size:12px;align-self:center;font-family:var(--font-mono)"></span>
-    </div>
-
-    <h3 style="color:#ffcc66;margin:1.5rem 0 0.75rem">📊 Statistiky reakcí</h3>
-    <div id="reactionStatsSummary" class="usage-cards"></div>
-    <div class="form-card" style="margin-top:1rem">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem">
-        <span style="color:var(--text-muted);font-size:13px">Vývoj reakcí v čase</span>
-        <select id="reactionStatsRange" class="form-select" style="max-width:150px" onchange="loadReactionStats()">
-          <option value="14">Posledních 14 dní</option>
-          <option value="30" selected>Posledních 30 dní</option>
-          <option value="90">Posledních 90 dní</option>
-        </select>
-      </div>
-      <div id="reactionStatsChart"></div>
-    </div>
-  </section>
-
-  <section id="overview" class="section">
-    <p style="color:var(--text-muted);font-size:13px;margin-bottom:1rem">📊 Přehledy — jen čtení. Nic tu nenastavuješ, jen se díváš, jak web žije.</p>
-    <h3 style="margin-bottom:0.5rem">🔎 Stav obsahu webu</h3>
-    <p style="color:var(--text-muted);font-size:13px;margin-bottom:0.75rem">
-      Rychlý přehled "žije všechno?" — kolik čeho je, a jestli se dá na klíčová úložiště vůbec sáhnout.
-      Hodí se hlavně po delším laborování (jako dneska), ať se dá na jeden pohled ověřit, že nic nechybí.
-    </p>
-    <div id="systemStatusCards" class="usage-cards"></div>
-    <div style="display:flex;gap:0.5rem;margin:0.75rem 0 2rem;flex-wrap:wrap">
-      <button class="btn btn-sm" onclick="loadSystemStatus()">🔄 Obnovit</button>
-    </div>
-
-    <h3 style="margin-bottom:0.75rem">📊 Využití (Cloudflare)</h3>
-    <div id="adminUsageCards" class="usage-cards"></div>
-
-    <div id="overviewBoxes"></div>
-  </section>
-
-  <section id="admin" class="section">
-    <div id="adminBoxes"></div>
-    <h3 style="margin-bottom:0.75rem">👥 Přístupy dalších lidí</h3>
-    <div class="form-card">
-      <div class="form-row">
-        <input type="email" id="adminInviteEmail" class="form-input" placeholder="E-mail nové osoby">
-        <select id="adminInviteRole" class="form-select" style="max-width:160px">
-          <option value="editor">Editor</option>
-          <option value="viewer">Jen náhled</option>
-          <option value="admin">Admin</option>
-        </select>
-        <button class="btn btn-blue" onclick="inviteAdminUser()">➕ Pozvat</button>
-      </div>
-    </div>
-    <table class="data-table">
-      <thead><tr><th>E-mail</th><th>Role</th><th>Přidán</th><th></th></tr></thead>
-      <tbody id="adminUsersTableBody"></tbody>
-    </table>
-
-  </section>
-
-  <section id="tools" class="section">
-    <p style="color:var(--text-muted);font-size:13px;margin-bottom:1rem">🧰 Nástroje — záloha, diagnostika a údržba. Nepotřebuješ je denně.</p>
-    <div id="toolsBoxes"></div>
-    <h3 style="margin-bottom:0.75rem">💾 Záloha všeho</h3>
-    <div style="margin-bottom:2rem">
-      <button class="btn btn-blue" onclick="downloadBackup()">💾 Stáhnout zálohu všeho</button>
-    </div>
-    <h3 style="margin:1.75rem 0 0.75rem">🔗 Užitečné odkazy</h3>
-    <div style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-bottom:1.75rem">
-      <a href="https://claude.ai" target="_blank" rel="noopener" class="btn btn-sm" style="text-decoration:none">🤖 Claude</a>
-      <a href="https://github.com" target="_blank" rel="noopener" class="btn btn-sm" style="text-decoration:none">🐙 GitHub</a>
-      <a href="https://dash.cloudflare.com" target="_blank" rel="noopener" class="btn btn-sm" style="text-decoration:none">☁️ Cloudflare Dashboard</a>
-      <a href="https://search.google.com/search-console?resource_id=https%3A%2F%2Fzajda-web.pages.dev%2F" target="_blank" rel="noopener" class="btn btn-sm" style="text-decoration:none">🔍 Google Search Console</a>
-    </div>
-    <p style="color:var(--text-faint);font-size:11.5px;margin-top:-1rem;margin-bottom:1.75rem">Claude/GitHub/Cloudflare míří na obecné vstupní stránky — pokud chceš rovnou konkrétní repo/účet, dej vědět a doplním přesné URL. Search Console už míří rovnou na přehled tohoto konkrétního webu.</p>
-
-    <h3 style="margin-bottom:0.75rem">📁 Přenos složek mezi zařízeními</h3>
-    <div class="form-card">
-      <p style="color:var(--text-faint);font-size:12px;margin-bottom:0.75rem">Složky se pamatují jen v tomto prohlížeči/zařízení. Nejjednodušší je <strong style="color:var(--text-muted)">☁️ Uložit na server</strong> na jednom zařízení a <strong style="color:var(--text-muted)">☁️ Načíst ze serveru</strong> na druhém — funguje odkudkoliv, bez kopírování čehokoliv. Soubor/kód jsou záloha navíc, kdyby server nebyl po ruce.</p>
-      <div class="form-row">
-        <button class="btn btn-sm" onclick="exportFolderData()">📋 Kopírovat kód</button>
-        <button class="btn btn-blue btn-sm" onclick="exportFolderDataAsFile()">⬇️ Stáhnout jako soubor (.txt)</button>
-        <button class="btn btn-sm" onclick="openImportFolderModal()">⬆️ Importovat</button>
-        <div class="ribbon-sep" style="height:auto;align-self:stretch"></div>
-        <button class="btn btn-green btn-sm" onclick="saveFoldersToServer()">☁️ Uložit na server</button>
-        <button class="btn btn-blue btn-sm" onclick="loadFoldersFromServer()">☁️ Načíst ze serveru</button>
-        <span id="folderSyncStatus" style="color:var(--text-faint);font-size:11.5px;font-family:var(--font-mono);align-self:center"></span>
+      <div class="hero-cta">
+        <a href="#pribeh" class="btn primary" id="ctaStory">Číst můj příběh ↓</a>
+        <a href="/timeline/" class="btn">✦ Hvězdná mapa</a>
+        <a href="/citaty" class="btn">✦ Citáty</a>
       </div>
     </div>
   </section>
 
-</main>
-
-<div id="importFolderModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Importovat kód složek">
-  <div class="modal-box">
-    <h3>⬆️ Importovat kód složek</h3>
-    <div class="form-row">
-      <textarea id="importFolderCode" class="form-input" rows="5" placeholder="Sem vlož kód/JSON, nebo použij tlačítko níže pro nahrání souboru…" style="font-family:var(--font-mono);font-size:12px;resize:vertical"></textarea>
+  <div class="container" id="pribeh">
+    <div class="story-bar" id="storyBar">
+      <div class="chips" id="chips" aria-label="Kapitoly"></div>
+      <button type="button" class="reader-btn" id="readerBtn" aria-pressed="false" title="Větší písmo, jen příběh">📖 Čtecí režim</button>
     </div>
-    <div class="form-row">
-      <label style="min-width:auto">nebo</label>
-      <input type="file" accept=".txt,.json" onchange="importFolderDataFromFile(this)" class="form-input">
-    </div>
-    <p style="color:var(--text-faint);font-size:12px;margin-top:0.5rem">Přepíše aktuální přiřazení složek v tomto prohlížeči.</p>
-    <div class="modal-actions">
-      <button class="btn btn-green" onclick="importFolderData()">✅ Importovat</button>
-      <button class="btn btn-red" onclick="$('importFolderModal').classList.add('hidden')">Zrušit</button>
-    </div>
+    <div id="content" class="content loading" tabindex="-1">Načítání...</div>
   </div>
-</div>
 
-<div id="uploadSettingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Nastavení nahrávání">
-  <div class="modal-box">
-    <h3>⚙️ Nastavení nahrávání</h3>
-    <div class="form-row">
-      <label>Max. rozlišení</label>
-      <select id="usMaxRes" class="form-select">
-        <option value="1000">1000 px</option>
-        <option value="2000">2000 px</option>
-        <option value="4000">4000 px</option>
-        <option value="0">Originál</option>
-      </select>
-    </div>
-    <div class="form-row">
-      <label>Kvalita</label>
-      <select id="usQuality" class="form-select">
-        <option value="0.7">70 %</option>
-        <option value="0.85">85 %</option>
-        <option value="0.95">95 %</option>
-        <option value="0.99">99 %</option>
-      </select>
-    </div>
-    <div class="form-row">
-      <label>Auto-rotace</label>
-      <select id="usAutoRotate" class="form-select">
-        <option value="1">Zapnuto</option>
-        <option value="0">Vypnuto</option>
-      </select>
-    </div>
-    <div class="modal-actions">
-      <button class="btn btn-blue" onclick="saveUploadSettings()">💾 Uložit</button>
-      <button class="btn btn-red" onclick="$('uploadSettingsModal').classList.add('hidden')">Zrušit</button>
-    </div>
+  <section class="sec mini-section" id="miniSection" style="display:none">
+    <div class="sec-head"><h2>✦ Moje hvězdná mapa</h2><a href="/timeline/" class="sec-link">Otevřít celou →</a></div>
+    <a class="mini-wrap" id="miniWrap" href="/timeline/" aria-label="Otevřít hvězdnou mapu milníků"><canvas id="miniMap"></canvas><div class="mini-tip" id="miniTip"></div><span class="mini-open">Otevřít mapu ↗</span></a>
+    <p class="mini-cap" id="miniCap"></p>
+  </section>
+
+  <div class="subsections" id="subsections" style="display:none">
+    <div class="sec-head"><h2>Co tu najdeš</h2></div>
+    <div class="sub-grid" id="subGrid"></div>
   </div>
-</div>
 
-<div id="newFolderModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Nová složka">
-  <div class="modal-box">
-    <h3>➕ Nová složka</h3>
-    <div class="form-row">
-      <input type="text" id="newFolderName" class="form-input" placeholder="Název složky (např. Dovolená 2024)" onkeydown="if(event.key==='Enter')createNewFolder()">
-    </div>
-    <p style="color:var(--text-faint);font-size:12px;margin-top:0.5rem">Založí prázdnou složku — hned se nabídne ve filtru i při nahrávání. Naplní se, až do ní něco nahraješ nebo přesuneš.</p>
-    <div class="modal-actions">
-      <button class="btn btn-green" onclick="createNewFolder()">✅ Založit</button>
-      <button class="btn btn-red" onclick="$('newFolderModal').classList.add('hidden')">Zrušit</button>
-    </div>
+  <div class="news-section" id="newsSection" style="display:none">
+    <div class="sec-head"><h2>Nejnovější</h2></div>
+    <div class="news-grid" id="newsGrid"></div>
   </div>
-</div>
 
-<div id="moveToFolderModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Přesunout do složky">
-  <div class="modal-box">
-    <h3>📁 Přesunout do složky</h3>
-    <p id="moveFolderCount" style="color:var(--text-muted);font-size:13px;margin-bottom:0.75rem"></p>
-    <div class="form-row">
-      <input type="text" id="moveFolderName" class="form-input" list="folderSuggestions" placeholder="Název složky (nebo prázdné = bez složky)">
-    </div>
-    <p style="color:var(--text-faint);font-size:12px;margin-top:0.5rem">Fotky se přejmenují (obsah beze změny). Prázdný název vyjme fotky z jakékoliv složky.</p>
-    <div class="modal-actions">
-      <button class="btn btn-green" onclick="applyMoveToFolder()">✅ Přesunout</button>
-      <button class="btn btn-red" onclick="$('moveToFolderModal').classList.add('hidden')">Zrušit</button>
-    </div>
-  </div>
-</div>
+  <script src="/shared.js?v=20261223"></script>
+  <script src="/diagnosis-counter.js?v=3"></script>
+  <script src="/mini-map.js?v=1"></script>
+  <script>
 
-<div id="bulkEditModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Hromadná úprava vybraných fotek">
-  <div class="modal-box">
-    <h3>🔧 Hromadná úprava vybraných fotek</h3>
-    <p id="bulkEditCount" style="color:#94a3b8;font-size:13px;margin-bottom:0.75rem"></p>
-    <div class="form-row">
-      <label>Max. rozlišení</label>
-      <select id="beMaxRes" class="form-select">
-        <option value="800">800 px</option>
-        <option value="1000">1000 px</option>
-        <option value="1500">1500 px</option>
-        <option value="2000" selected>2000 px</option>
-        <option value="0">Beze změny rozlišení</option>
-      </select>
-    </div>
-    <div class="form-row">
-      <label>Kvalita JPG</label>
-      <select id="beQuality" class="form-select">
-        <option value="0.6">60 %</option>
-        <option value="0.7" selected>70 %</option>
-        <option value="0.8">80 %</option>
-        <option value="0.9">90 %</option>
-        <option value="0.99">99 %</option>
-      </select>
-    </div>
-    <p style="color:#64748b;font-size:12px;margin-top:0.5rem">Fotky se převedou na JPG (max. kvalita 99&nbsp;%) a přepíší se originály v galerii (nevratné).</p>
-    <div class="modal-actions">
-      <button class="btn btn-green" onclick="applyBulkEdit()">✅ Použít na vybrané</button>
-      <button class="btn btn-red" onclick="$('bulkEditModal').classList.add('hidden')">Zrušit</button>
-    </div>
-  </div>
-</div>
+    var REDUCE = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-<div id="editorModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Editor fotografie">
-  <div class="editor-box">
-    <div class="editor-body">
+    function openLightbox(src) {
+    if (window.PhotoViewer) { window.PhotoViewer.open([src], 0); return; }
+    var overlay = document.getElementById('lightboxOverlay');
+    if (!overlay) return;
+    overlay.innerHTML = '<img src="' + src + '" alt="">';
+    overlay.classList.add('open');
+  }
+    document.addEventListener('keydown', function(e) {
+      if (e.key !== 'Escape') return;
+      var overlay = document.getElementById('lightboxOverlay');
+      if (overlay && overlay.classList.contains('open')) overlay.classList.remove('open');
+    });
 
-      <div class="editor-sidebar">
+    /* ── Čísla v úvodní kartě ── */
+    function setStat(id, n) {
+      var box = document.getElementById(id);
+      if (!box || n == null || !isFinite(n) || n < 0) return;
+      box.hidden = false;
+      var el = box.querySelector('[data-n]');
+      if (REDUCE || n === 0) { el.textContent = n.toLocaleString('cs-CZ'); return; }
+      var t0 = performance.now(), dur = 1100;
+      (function tick(now) {
+        var k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+        el.textContent = Math.round(n * e).toLocaleString('cs-CZ');
+        if (k < 1) requestAnimationFrame(tick);
+      })(t0);
+    }
+    /* Telemetrie rakety: od startu (1. 6. 2026, stejně jako počítadlo dní) letí raketa oběžnou rychlostí 7.8 km/s. */
+    (function() {
+      var box = document.getElementById('stRocket');
+      if (!box || !window.DiagnosisCounter) return;
+      var V = 7.8, km = document.getElementById('rkKm'), tt = document.getElementById('rkT');
+      function p2(n) { return ('0' + n).slice(-2); }
+      function upd() {
+        var now = new Date(), day = DiagnosisCounter.dayFor(now);
+        if (!(day >= 0)) { box.hidden = true; return; }
+        var sec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds() + now.getMilliseconds() / 1000;
+        km.textContent = Math.floor((day * 86400 + sec) * V).toLocaleString('en-US');
+        tt.textContent = 'MET T+' + day + 'd ' + p2(now.getHours()) + ':' + p2(now.getMinutes()) + ':' + p2(now.getSeconds()) + ' · VEL 7.8 km/s';
+        box.hidden = false;
+      }
+      try { upd(); if (!REDUCE) setInterval(upd, 250); } catch (e) {}
+    })();
 
-        <details class="editor-panel" open>
-          <summary>🎨 Předvolby</summary>
-          <div class="editor-panel-body">
-            <div id="presetSwatches" class="preset-swatches"></div>
-            <div class="tool-row filter-row">
-              <label>Síla stylu <span id="presetIntensityVal">100%</span></label>
-              <input type="range" id="presetIntensitySlider" min="0" max="150" value="100" oninput="setPresetIntensity(this.value)">
-            </div>
-          </div>
-        </details>
+    /* ── Příběh po kapitolách ── */
+    function revealOnScroll(els) {
+      if (!('IntersectionObserver' in window)) { els.forEach(function(el) { el.classList.add('in-view'); }); return; }
+      var obs = new IntersectionObserver(function(entries) {
+        entries.forEach(function(en) { if (en.isIntersecting) { en.target.classList.add('in-view'); obs.unobserve(en.target); } });
+      }, { threshold: 0.08 });
+      els.forEach(function(el) { obs.observe(el); });
+    }
 
-        <details class="editor-panel">
-          <summary>✂️ Ořez</summary>
-          <div class="editor-panel-body">
-            <div class="tool-row crop-mode-row">
-              <button class="btn btn-sm btn-blue" onclick="setCrop('free')">Volný</button>
-              <button class="btn btn-sm" onclick="setCrop('1:1')">1:1</button>
-              <button class="btn btn-sm" onclick="setCrop('4:3')">4:3</button>
-              <button class="btn btn-sm" onclick="setCrop('3:4')">3:4</button>
-              <button class="btn btn-sm" onclick="setCrop('16:9')">16:9</button>
-            </div>
-            <div class="tool-row">
-              <button class="btn btn-sm" onclick="applyCrop()">✂️ Použít ořez</button>
-            </div>
-            <p style="font-size:11px;color:var(--text-faint);margin:0">Pro ořez musí být rotace i narovnání horizontu na 0°.</p>
-          </div>
-        </details>
+    function buildChapters(content, html) {
+      var tmp = document.createElement('div');
+      tmp.innerHTML = html;
+      var nodes = Array.prototype.slice.call(tmp.childNodes);
+      var h2count = nodes.filter(function(n) { return n.nodeType === 1 && n.tagName === 'H2'; }).length;
+      var chips = document.getElementById('chips');
+      if (h2count < 2) {
+        content.innerHTML = html;
+        chips.style.display = 'none';
+        return;
+      }
+      var intro = document.createElement('div'); intro.className = 'story-intro';
+      var chapters = [], cur = null;
+      nodes.forEach(function(n) {
+        if (n.nodeType === 1 && n.tagName === 'H2') {
+          cur = document.createElement('section'); cur.className = 'chapter';
+          cur.id = 'kap-' + (chapters.length + 1);
+          cur.appendChild(n); chapters.push(cur);
+        } else if (cur) { cur.appendChild(n); }
+        else if (n.nodeType !== 3 || n.textContent.trim()) { intro.appendChild(n); }
+      });
+      content.classList.add('chapters');
+      content.innerHTML = '';
+      if (intro.childNodes.length) content.appendChild(intro);
+      var chipHtml = '';
+      chapters.forEach(function(c, i) {
+        var num = ('0' + (i + 1)).slice(-2);
+        var badge = document.createElement('div'); badge.className = 'chap-num'; badge.textContent = num; badge.setAttribute('aria-hidden', 'true');
+        c.insertBefore(badge, c.firstChild);
+        content.appendChild(c);
+        chipHtml += '<a class="chip" href="#' + c.id + '" data-k="' + c.id + '"><i>' + num + '</i>' + escapeHtml(c.querySelector('h2').textContent) + '</a>';
+      });
+      chips.innerHTML = chipHtml;
+      var all = Array.prototype.slice.call(content.children);
+      revealOnScroll(all);
+      chips.addEventListener('click', function(e) {
+        var a = e.target.closest && e.target.closest('.chip'); if (!a) return;
+        e.preventDefault();
+        var t = document.getElementById(a.getAttribute('data-k'));
+        if (t) t.scrollIntoView({ behavior: REDUCE ? 'auto' : 'smooth', block: 'start' });
+      });
+      // zvýraznění právě čtené kapitoly
+      if ('IntersectionObserver' in window) {
+        var chipEls = chips.querySelectorAll('.chip');
+        var spy = new IntersectionObserver(function(entries) {
+          entries.forEach(function(en) {
+            if (!en.isIntersecting) return;
+            for (var i = 0; i < chipEls.length; i++) {
+              var on = chipEls[i].getAttribute('data-k') === en.target.id;
+              chipEls[i].classList.toggle('on', on);
+              if (on && chips.scrollWidth > chips.clientWidth) chipEls[i].scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'auto' });
+            }
+          });
+        }, { rootMargin: '-35% 0px -55% 0px' });
+        chapters.forEach(function(c) { spy.observe(c); });
+      }
+    }
 
-        <details class="editor-panel">
-          <summary>🔄 Transformace</summary>
-          <div class="editor-panel-body">
-            <div class="tool-row">
-              <button class="btn btn-sm" onclick="rotateEditor(-90)">⟲ 90°</button>
-              <button class="btn btn-sm" onclick="rotateEditor(90)">⟳ 90°</button>
-            </div>
-            <div class="tool-row filter-row">
-              <label>🌅 Narovnat horizont <span id="fval-straighten">0°</span></label>
-              <input type="range" id="fslider-straighten" min="-45" max="45" step="0.5" value="0" oninput="setStraighten(this.value)">
-            </div>
-            <div class="tool-row">
-              <label style="width:100%;display:flex;align-items:center;gap:0.4rem;cursor:pointer;font-family:var(--font-mono)">
-                <input type="checkbox" id="gridToggle" onchange="toggleStraightenGrid(this.checked)"> Vodicí mřížka
-              </label>
-            </div>
-            <div class="tool-row filter-row">
-              <label>Zoom</label>
-              <input type="range" id="zoomSlider" min="0.1" max="4" step="0.01" value="1" oninput="editorSetZoom(this.value)">
-            </div>
-          </div>
-        </details>
+    /* 🎶 Písničky, které mě vystihují (až 5 + jedna věta ke každé) — klepnutím hraje zvuk z YouTube */
+    async function loadSongs(content) {
+      try {
+        var r = await fetch('/api/about/songs'); if (!r.ok) return;
+        var items = (await r.json()).items || []; if (!items.length) return;
+        var sec = document.createElement('section'); sec.id = 'aboutSongs'; sec.style.cssText = 'margin:40px auto 0;max-width:720px';
+        var h = document.createElement('h2'); h.textContent = '🎶 Písničky, které mě vystihují'; h.style.cssText = 'font-size:22px;margin:0 0 14px'; sec.appendChild(h);
+        var frame = null, curId = '', curBtn = null;
+        function stop() { if (frame) frame.remove(); frame = null; if (curBtn) curBtn.textContent = '▶'; curId = ''; curBtn = null; }
+        items.forEach(function (it) {
+          var row = document.createElement('div'); row.style.cssText = 'display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid rgba(255,255,255,.1)';
+          var b = document.createElement('button'); b.type = 'button'; b.textContent = '▶'; b.setAttribute('aria-label', 'Přehrát ' + it.t);
+          b.style.cssText = 'flex:none;width:38px;height:38px;border-radius:50%;border:0;background:#c9a3ff;color:#111;font-size:15px;cursor:pointer';
+          var tx = document.createElement('div'); var t = document.createElement('strong'); t.textContent = it.t || 'Píseň'; tx.appendChild(t);
+          if (it.note) { var n = document.createElement('div'); n.textContent = it.note; n.style.cssText = 'font-size:14px;opacity:.8;margin-top:2px;font-style:italic'; tx.appendChild(n); }
+          b.onclick = function () {
+            if (curId === it.id) { stop(); return; }
+            stop();
+            frame = document.createElement('iframe'); frame.title = it.t; frame.allow = 'autoplay; encrypted-media'; frame.referrerPolicy = 'strict-origin-when-cross-origin';
+            frame.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;border:0;left:0;top:0';
+            frame.src = 'https://www.youtube-nocookie.com/embed/' + it.id + '?autoplay=1&playsinline=1&rel=0';
+            document.body.appendChild(frame); curId = it.id; curBtn = b; b.textContent = '⏸';
+            try { navigator.sendBeacon('/api/music/play', new Blob([JSON.stringify({ id: it.id, title: it.t })], { type: 'application/json' })); } catch (e) {}
+          };
+          row.appendChild(b); row.appendChild(tx); sec.appendChild(row);
+        });
+        content.insertAdjacentElement('afterend', sec);
+      } catch (e) { /* písničky jsou bonus */ }
+    }
 
-        <details class="editor-panel" open>
-          <summary>✨ Automaticky</summary>
-          <div class="editor-panel-body">
-            <p style="font-size:11px;color:var(--text-faint);margin:0 0 0.2rem">Skutečná analýza fotky (histogram, ostrost, horizont) — ne pevný filtr.</p>
-            <div class="tool-row">
-              <button class="btn btn-sm" onclick="autoStraighten()" title="Najde vodorovnou linii a narovná horizont">📐 Horizont</button>
-              <button class="btn btn-sm" onclick="autoExposure()" title="Posune jas ke střední šedé">☀️ Expozice</button>
-              <button class="btn btn-sm" onclick="autoContrast()" title="Natáhne histogram (auto levels)">◐ Kontrast</button>
-            </div>
-            <div class="tool-row">
-              <button class="btn btn-sm" onclick="autoWhiteBalance()" title="Gray-world vyvážení bílé">⚪ Bílá</button>
-              <button class="btn btn-sm" onclick="autoSharpen()" title="Podle míry rozostření fotky">🔍 Doostření</button>
-            </div>
-            <div class="tool-row">
-              <button class="btn btn-sm btn-blue" style="width:100%;justify-content:center" onclick="autoEnhanceAll()">✨ Vylepšit vše najednou</button>
-            </div>
-            <div class="tool-row">
-              <button class="btn btn-sm" style="width:100%;justify-content:center" onclick="undoFilterChange()">↶ Zpět (styl)</button>
-            </div>
-          </div>
-        </details>
+    async function loadAbout() {
+      var content = document.getElementById('content');
+      try {
+        var aboutRes = await fetch('/api/about/get');
+        var data = await aboutRes.json();
+        document.getElementById('pageTitle').textContent = data.title || 'O Zajdovi';
+        document.title = (data.title || 'O Zajdovi') + ' — Moje diagnóza, můj vesmír';
+        content.classList.remove('loading');
+        if (!data.text) {
+          content.innerHTML = '<p>Zatím žádný obsah.</p>';
+          document.getElementById('chips').style.display = 'none';
+        } else {
+          buildChapters(content, data.text);
+          content.querySelectorAll('img').forEach(function(img) {
+            img.style.cursor = 'pointer';
+            if (!img.hasAttribute('loading')) img.loading = 'lazy';
+            img.addEventListener('click', function() { openLightbox(this.src); });
+          });
+        }
+        loadSongs(content);
+        // Portrét v úvodní kartě: fotka nahraná v adminu „O Zajdovi“, jinak raketa.
+        var p0 = data.photos && data.photos[0];
+        var avatar = typeof p0 === 'string' ? p0 : (p0 && (p0.url || p0.src));
+        if (avatar) {
+          var hp = document.getElementById('heroPhoto');
+          var im = document.createElement('img'); im.alt = 'Zajda'; im.decoding = 'async';
+          im.addEventListener('load', function() { hp.innerHTML = ''; hp.appendChild(im); });
+          im.addEventListener('click', function() { openLightbox(avatar); });
+          im.src = avatar;
+        }
+      } catch (e) {
+        content.classList.remove('loading');
+        content.innerHTML = '<p style="color:#ef4444;text-align:center;">Chyba při načítání obsahu.</p>';
+        document.getElementById('chips').style.display = 'none';
+      }
+    }
 
-        <details class="editor-panel" open>
-          <summary>☀️ Světlo</summary>
-          <div class="editor-panel-body">
-            <div class="tool-row filter-row">
-              <label>Expozice <span id="fval-exposure">0</span></label>
-              <input type="range" id="fslider-exposure" min="-100" max="100" value="0" oninput="setFilter('exposure', this.value)">
-            </div>
-            <div class="tool-row filter-row">
-              <label>Kontrast <span id="fval-contrast">0</span></label>
-              <input type="range" id="fslider-contrast" min="-100" max="100" value="0" oninput="setFilter('contrast', this.value)">
-            </div>
-            <div class="tool-row filter-row">
-              <label>Stíny <span id="fval-shadows">0</span></label>
-              <input type="range" id="fslider-shadows" min="-100" max="100" value="0" oninput="setFilter('shadows', this.value)">
-            </div>
-            <div class="tool-row filter-row">
-              <label>Světla <span id="fval-highlights">0</span></label>
-              <input type="range" id="fslider-highlights" min="-100" max="100" value="0" oninput="setFilter('highlights', this.value)">
-            </div>
-            <div class="tool-row filter-row">
-              <label>Černý bod <span id="fval-blackPoint">0</span></label>
-              <input type="range" id="fslider-blackPoint" min="0" max="120" value="0" oninput="setFilter('blackPoint', this.value)">
-            </div>
-            <div class="tool-row filter-row">
-              <label>Bílý bod <span id="fval-whitePoint">255</span></label>
-              <input type="range" id="fslider-whitePoint" min="135" max="255" value="255" oninput="setFilter('whitePoint', this.value)">
-            </div>
-          </div>
-        </details>
+    /* ── Čtecí režim + ukazatel čtení ── */
+    (function() {
+      var btn = document.getElementById('readerBtn');
+      function apply(on) { document.body.classList.toggle('reading-mode', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+      try { apply(localStorage.getItem('zajda-reading-mode') === '1'); } catch (e) {}
+      btn.addEventListener('click', function() {
+        var on = !document.body.classList.contains('reading-mode');
+        apply(on);
+        try { localStorage.setItem('zajda-reading-mode', on ? '1' : '0'); } catch (e) {}
+      });
+      var bar = document.getElementById('readProg'), box = document.getElementById('pribeh'), ticking = false;
+      function upd() {
+        ticking = false;
+        var r = box.getBoundingClientRect(), total = r.height - innerHeight * 0.6;
+        var p = total > 0 ? Math.min(1, Math.max(0, (-r.top + innerHeight * 0.2) / total)) : 0;
+        bar.style.width = (p * 100).toFixed(1) + '%';
+      }
+      addEventListener('scroll', function() { if (!ticking) { ticking = true; requestAnimationFrame(upd); } }, { passive: true });
+      addEventListener('resize', upd);
+      upd();
+    })();
 
-        <details class="editor-panel">
-          <summary>🎨 Barva</summary>
-          <div class="editor-panel-body">
-            <div class="tool-row filter-row">
-              <label>Sytost <span id="fval-saturation">0</span></label>
-              <input type="range" id="fslider-saturation" min="-100" max="100" value="0" oninput="setFilter('saturation', this.value)">
-            </div>
-            <div class="tool-row filter-row">
-              <label>Živost <span id="fval-vibrance">0</span></label>
-              <input type="range" id="fslider-vibrance" min="-100" max="100" value="0" oninput="setFilter('vibrance', this.value)">
-            </div>
-            <div class="tool-row filter-row">
-              <label>Teplota <span id="fval-temp">0</span></label>
-              <input type="range" id="fslider-temp" min="-100" max="100" value="0" oninput="setFilter('temp', this.value)">
-            </div>
-          </div>
-        </details>
+    /* ── Hvězdná mapa (náhled) — data z /api/timeline/list ── */
+    async function loadMiniMap() {
+      try {
+        var r = await fetch('/api/timeline/list');
+        if (!r.ok) return;
+        var list = await r.json();
+        if (!Array.isArray(list)) return;
+        list = list.filter(function(m) { return m && m.title; });
+        if (!list.length) return;
+        setStat('stMiles', list.length);
+        document.getElementById('miniSection').style.display = 'block';
+        var dates = list.map(function(m) { return m.date ? Date.parse(m.date) : NaN; }).filter(isFinite);
+        var cap = list.length + (list.length === 1 ? ' milník' : list.length < 5 ? ' milníky' : ' milníků');
+        if (dates.length > 1) {
+          var f = function(t) { return new Date(t).toLocaleDateString('cs-CZ', { month: 'long', year: 'numeric' }); };
+          var a = f(Math.min.apply(null, dates)), b = f(Math.max.apply(null, dates));
+          if (a !== b) cap += ' · od ' + a + ' do ' + b;
+        }
+        document.getElementById('miniCap').textContent = cap;
+        MiniMap.init(document.getElementById('miniMap'), list, { tip: document.getElementById('miniTip'), wrap: document.getElementById('miniWrap') });
+      } catch (e) { console.error('Mapa:', e); }
+    }
 
-        <details class="editor-panel">
-          <summary>💫 Efekty</summary>
-          <div class="editor-panel-body">
-            <div class="tool-row filter-row">
-              <label>Vinětace <span id="fval-vignette">0</span></label>
-              <input type="range" id="fslider-vignette" min="0" max="100" value="0" oninput="setFilter('vignette', this.value)">
-            </div>
-            <div class="tool-row filter-row">
-              <label>Doostření <span id="fval-sharpen">0</span></label>
-              <input type="range" id="fslider-sharpen" min="0" max="100" value="0" oninput="setFilter('sharpen', this.value)">
-            </div>
-            <div class="tool-row filter-row">
-              <label>Odšumění <span id="fval-denoise">0</span></label>
-              <input type="range" id="fslider-denoise" min="0" max="100" value="0" oninput="setFilter('denoise', this.value)">
-            </div>
-          </div>
-        </details>
+    var cachedArticles = null;
+    async function getAllArticles() {
+      if (cachedArticles) return cachedArticles;
+      try {
+        var r = await fetch('/api/articles/list');
+        if (!r.ok) return [];
+        var data = await r.json();
+        var arr = Array.isArray(data) ? data : (data.articles || []);
+        // Skrytý koncept (published === false) se na veřejném webu nemá objevit nikde.
+        cachedArticles = arr.filter(function(a) { return a && a.published !== false; });
+        return cachedArticles;
+      } catch (e) { return []; }
+    }
 
-        <details class="editor-panel">
-          <summary>📤 Export</summary>
-          <div class="editor-panel-body">
-            <div class="tool-row">
-              <button class="btn btn-sm btn-blue" id="ex-max" onclick="setExport('max')">Max</button>
-              <button class="btn btn-sm" id="ex-2000" onclick="setExport('2000')">2000 px</button>
-              <button class="btn btn-sm" id="ex-fullhd" onclick="setExport('fullhd')">Full HD</button>
-            </div>
-          </div>
-        </details>
+    async function loadStats() {
+      var all = await getAllArticles();
+      if (!all.length) return;
+      setStat('stArticles', all.length);
+      var places = {};
+      all.forEach(function(a) { var p = (a.place || '').trim().toLowerCase(); if (p) places[p] = 1; });
+      var n = Object.keys(places).length;
+      if (n) setStat('stPlaces', n);
+    }
 
-      </div>
+    function sortByDate(arr) {
+      return arr.slice().sort(function(a, b) {
+        var da = a.date || a.created || '', db = b.date || b.created || '';
+        return da < db ? 1 : da > db ? -1 : 0;
+      });
+    }
 
-      <div class="editor-preview" id="editPreview">
-        <img id="editImg" src="" alt="">
-        <div class="crop-layer" id="cropLayer" style="display:none">
-          <div class="crop-mask" id="maskTop"></div>
-          <div class="crop-mask" id="maskBottom"></div>
-          <div class="crop-mask" id="maskLeft"></div>
-          <div class="crop-mask" id="maskRight"></div>
-          <div class="crop-rect" id="cropRect">
-            <div class="crop-grid"></div>
-            <div class="crop-handle" data-dir="nw"></div>
-            <div class="crop-handle" data-dir="n"></div>
-            <div class="crop-handle" data-dir="ne"></div>
-            <div class="crop-handle" data-dir="w"></div>
-            <div class="crop-handle" data-dir="e"></div>
-            <div class="crop-handle" data-dir="sw"></div>
-            <div class="crop-handle" data-dir="s"></div>
-            <div class="crop-handle" data-dir="se"></div>
-          </div>
-        </div>
-      </div>
+    /* ── Podsekce jako planety ── */
+    function renderPlanetList(articles) {
+      if (!articles.length) return '<div class="no-articles">Zatím žádné články</div>';
+      var sorted = sortByDate(articles), SHOW = 4, html = '';
+      sorted.forEach(function(a, i) {
+        var dateStr = formatDate(a.date || a.created);
+        html += '<a class="article-link' + (i >= SHOW ? ' extra' : '') + '" href="/article?id=' + encodeURIComponent(a.id) + '">' +
+          escapeHtml(a.title || 'Bez názvu') + (dateStr ? '<span class="art-date">' + dateStr + '</span>' : '') + '</a>';
+      });
+      if (sorted.length > SHOW) html += '<button type="button" class="planet-more" data-more="' + (sorted.length - SHOW) + '">+ ' + (sorted.length - SHOW) + ' dalších</button>';
+      return html;
+    }
 
-    </div>
+    async function loadSubsections() {
+      try {
+        var r = await fetch('/api/subsections/by-section?sectionId=about');
+        if (!r.ok) return;
+        var subs = await r.json();
+        if (!subs.length) return;
+        document.getElementById('subsections').style.display = 'block';
+        var allArticles = await getAllArticles();
+        var html = '';
+        subs.forEach(function(sub) {
+          var arts = allArticles.filter(function(a) { return String(a.sectionId) === 'about' && String(a.subsectionId) === String(sub.id); });
+          var cover = sub.coverUrl ? '<img src="' + escapeHtml(sub.coverUrl) + '" alt="" loading="lazy">' : '';
+          html += '<article class="planet"><div class="planet-orb"><div class="orbit"></div><div class="globe">' + cover + '</div></div>' +
+            '<h3>' + escapeHtml(sub.name) + '</h3>' +
+            '<div class="planet-meta">' + arts.length + (arts.length === 1 ? ' článek' : arts.length > 1 && arts.length < 5 ? ' články' : ' článků') + '</div>' +
+            '<div class="planet-list">' + renderPlanetList(arts) + '</div></article>';
+        });
+        var grid = document.getElementById('subGrid');
+        grid.innerHTML = html;
+        grid.addEventListener('click', function(e) {
+          var b = e.target.closest && e.target.closest('.planet-more'); if (!b) return;
+          var p = b.closest('.planet'), open = p.classList.toggle('open');
+          b.textContent = open ? 'Méně' : '+ ' + b.getAttribute('data-more') + ' dalších';
+        });
+      } catch (e) {
+        console.error('Podsekce:', e);
+      }
+    }
 
-    <div class="editor-footer">
-      <button class="btn" style="margin-right:auto" onmousedown="showBeforePreview(true)" onmouseup="showBeforePreview(false)" onmouseleave="showBeforePreview(false)" ontouchstart="showBeforePreview(true)" ontouchend="showBeforePreview(false)" title="Podrž pro zobrazení originálu bez úprav">👁 Podržet = Před</button>
-      <button class="btn btn-green" onclick="saveEditor('replace')">💾 Přepsat originál</button>
-      <button class="btn btn-blue" onclick="saveEditor('new')">💾 Uložit jako novou</button>
-      <button class="btn btn-red" onclick="closeEditor()">Zavřít</button>
-    </div>
-  </div>
-</div>
+    async function loadNews() {
+      try {
+        var articles = await getAllArticles();
+        var sorted = sortByDate(articles.filter(function(a) { return String(a.sectionId) === 'about'; })).slice(0, 4);
+        if (!sorted.length) return;
+        document.getElementById('newsSection').style.display = 'block';
+        document.getElementById('newsGrid').innerHTML = sorted.map(function(a) {
+          var excerpt = a.excerpt ? a.excerpt : (a.content ? a.content.replace(/<[^>]+>/g, '').substring(0, 120) + '...' : '');
+          var date = formatDate(a.date || a.created);
+          var cover = a.coverUrl ? '<img src="' + a.coverUrl + '" alt="" loading="lazy">' : '<div class="card-placeholder">📷</div>';
+          return '<a class="news-card" href="/article?id=' + encodeURIComponent(a.id) + '">' + cover +
+            '<div class="card-body"><h3>' + escapeHtml(a.title) + '</h3>' +
+            '<p class="card-excerpt">' + escapeHtml(excerpt) + '</p>' +
+            '<div class="card-meta">' + escapeHtml(a.place || '') + (a.place && date ? ' • ' : '') + date + '</div></div></a>';
+        }).join('');
+      } catch (e) {
+        console.error('Aktuality:', e);
+      }
+    }
 
-<script src="dashboard-core.js?v=20261014"></script>
-<script src="dashboard-editor.js?v=20261040"></script>
-<script src="/share-card.js?v=2"></script>
-<script src="gallery-ribbon-ui.js?v=20260910"></script>
-<script src="article-map-picker.js?v=20261011"></script>
-<script src="geocode-helper.js?v=1"></script>
-<script src="traffic-admin.js?v=2"></script>
-<script src="comments-admin.js?v=3"></script>
-<script src="mood-admin.js?v=1"></script>
-<script src="restore-admin.js?v=2"></script>
-<script src="linkcheck-admin.js?v=2"></script>
-<script src="auto-backup-admin.js?v=4"></script>
-<script src="featured-admin.js?v=1"></script>
-<script src="weekly-admin.js?v=1"></script>
-<script src="selftest-admin.js?v=2"></script>
-<script src="errors-admin.js?v=2"></script>
-<script src="ideas-admin.js?v=1"></script>
-<script src="site-admin.js?v=2"></script>
-<script src="thumbs-admin.js?v=1"></script>
-<script src="embed-admin.js?v=1"></script>
-<script src="photostory-admin.js?v=1"></script>
-<script src="messages-admin.js?v=1"></script>
-<script src="share-admin.js?v=1"></script>
-<script src="kv-metrics-admin.js?v=3"></script>
-<script src="prepublish-admin.js?v=1"></script>
-<script src="history-admin.js?v=1"></script>
-<script src="push-admin.js?v=2"></script>
-<script src="guide-admin.js?v=1"></script>
-<script src="checklist-admin.js?v=5"></script>
-<script src="admin-layout.js?v=4"></script>
-<script src="timeline-admin.js?v=20261024"></script>
-<script src="mobile-editor.js?v=20260817"></script>
-<script src="gallery-mobile-menu.js?v=20260918"></script>
-<script src="reactions-admin.js?v=20260918"></script>
-<script src="admin-areas.js?v=2"></script>
-<script src="admin-cards.js?v=2"></script>
+    initStarfield(200);
+    initStarfieldParallax();
+    startQuotes();
+    loadAbout();
+    loadMiniMap();
+    loadSubsections();
+    loadNews();
+    loadStats();
+  </script>
+<script src="/photo-viewer.js?v=1"></script>
 </body>
 </html>

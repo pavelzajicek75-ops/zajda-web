@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <title>Mapa cest — Moje diagnóza, můj vesmír</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#08080f">
+  <link rel="icon" href="/favicon-32.png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="description" content="Interaktivní mapa míst, o kterých vypráví články ze sekce Cestování — s trasou seřazenou podle data.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/shared.css?v=20261226">
+
+  <!-- Leaflet — lehká open-source mapová knihovna (~40 kB gzip), žádný
+       API klíč, žádné napojení na Google Maps. Načítá se z jsdelivr CDN. -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+  <!-- Leaflet.markercluster — shlukuje blízké body do jedné "bubliny" s
+       počtem, dokud nezoomuješ blíž. Self-hosted (ne CDN), ať nemusíme
+       řešit integrity hash cizího souboru. -->
+  <link rel="stylesheet" href="/vendor/leaflet.markercluster/MarkerCluster.css">
+  <link rel="stylesheet" href="/vendor/leaflet.markercluster/MarkerCluster.Default.css">
+  <script src="/vendor/leaflet.markercluster/leaflet.markercluster.js"></script>
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    .nav-bar { position: relative; z-index: 10; display: flex; align-items: center; justify-content: space-between; padding: 20px 40px; }
+    .back-btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--panel-solid); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,122,69,0.35); color: var(--parchment); padding: 10px 22px;
+      border-radius: 30px; cursor: pointer; font-size: 14px; font-weight: 600; text-decoration: none;
+      transition: all 0.3s; box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+    }
+    .back-btn:hover { border-color: var(--ember); transform: translateX(-3px); background: rgba(255,122,69,0.18); }
+    .nav-title {
+      font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 700; letter-spacing: 0.3px;
+      background: linear-gradient(90deg, var(--ember), var(--nova));
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      text-decoration: none;
+      filter: drop-shadow(0 0 12px rgba(255,122,69,0.25));
+    }
+    .nav-title:hover { filter: drop-shadow(0 0 18px rgba(47,230,201,0.4)) brightness(1.15); }
+
+    .page-header { position: relative; z-index: 10; text-align: center; padding: 10px 20px 30px; }
+    .page-title {
+      font-family: 'Space Grotesk', sans-serif; font-size: clamp(24px, 4vw, 38px); font-weight: 700;
+      background: linear-gradient(90deg, var(--parchment) 0%, var(--ember) 45%, var(--nova) 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      text-shadow: 0 0 40px rgba(255,122,69,0.3);
+    }
+    .page-subtitle { color: var(--mist); font-size: 14.5px; margin-top: 8px; font-weight: 300; }
+
+    .map-wrap {
+      position: relative; z-index: 10; max-width: 1200px; margin: 0 auto 60px; padding: 0 20px;
+    }
+    .map-panel {
+      position: relative;
+      background: var(--panel-solid); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--panel-border); border-radius: 20px; overflow: hidden;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.5);
+    }
+    #travelMap {
+      width: 100%; height: 62vh; min-height: 420px; background: #0a0a16;
+    }
+
+    /* === DENNÍ / NOČNÍ PŘEPÍNAČ MAPOVÉHO PODKLADU === */
+    .map-theme-toggle {
+      position: absolute; top: 14px; right: 14px; z-index: 900;
+      background: var(--panel-solid); border: 1px solid var(--panel-border);
+      color: var(--parchment); width: 40px; height: 40px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+      font-size: 18px; box-shadow: 0 6px 18px rgba(0,0,0,0.4);
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .map-theme-toggle:hover, .map-theme-toggle:focus-visible {
+      border-color: var(--panel-border-hover); background: rgba(255,122,69,0.18);
+    }
+    /* Leaflet defaultně počítá s bílým UI — přebarvujeme na tmavé, ať
+       zapadne do zbytku webu. */
+    .leaflet-control-zoom a {
+      background: var(--panel-solid) !important; color: var(--parchment) !important;
+      border-color: var(--panel-border) !important;
+    }
+    .leaflet-control-zoom a:hover { background: rgba(255,122,69,0.25) !important; }
+    .leaflet-control-attribution {
+      background: rgba(8,8,15,0.75) !important; color: var(--mist-dim) !important;
+      backdrop-filter: blur(4px);
+    }
+    .leaflet-control-attribution a { color: var(--mist) !important; }
+
+    /* popisky, shluky a piny map — společně v shared.css */
+
+
+    .map-empty {
+      display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 10px;
+      height: 62vh; min-height: 420px; text-align: center; padding: 20px; color: var(--mist);
+    }
+    .map-empty h2 { font-family: 'Space Grotesk', sans-serif; color: var(--parchment); font-size: 20px; }
+    .map-empty p { max-width: 420px; font-size: 14px; line-height: 1.6; color: var(--mist-dim); }
+
+    .map-legend {
+      display: flex; align-items: center; justify-content: center; gap: 22px; flex-wrap: wrap;
+      padding: 16px 20px; font-size: 12.5px; color: var(--mist-dim);
+      border-top: 1px solid rgba(140,150,255,0.12);
+    }
+    .map-legend span.legend-item {
+      display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
+      padding: 3px 8px; border-radius: 20px; transition: background 0.2s, opacity 0.2s;
+      user-select: none;
+    }
+    .map-legend span.legend-item:hover, .map-legend span.legend-item:focus-visible {
+      background: rgba(140,150,255,0.1);
+    }
+    /* Skrytá trasa (po kliku na legendu) — ztlumená, ne úplně schovaná,
+       ať je jasné, že je vypnutá a ne že zmizela navždy. */
+    .map-legend span.legend-item.legend-off { opacity: 0.4; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ember); box-shadow: 0 0 8px var(--ember-dim); display: inline-block; }
+    .legend-line { width: 22px; height: 0; border-top: 2px dashed var(--nova); display: inline-block; }
+
+    /* === STATISTIKY (X cest · Y míst · Z km) === */
+    .map-stats {
+      display: flex; align-items: center; justify-content: center; gap: 24px; flex-wrap: wrap;
+      padding: 12px 20px; font-size: 13px; color: var(--parchment);
+      border-bottom: 1px solid rgba(140,150,255,0.12);
+    }
+    .map-stats strong { color: var(--nova); font-weight: 700; }
+
+    /* === PŘEHRÁT TRASU === */
+    .map-play-btn {
+      position: absolute; bottom: 14px; left: 14px; z-index: 900;
+      background: var(--panel-solid); border: 1px solid var(--panel-border);
+      color: var(--parchment); padding: 9px 16px; border-radius: 30px; cursor: pointer;
+      font-size: 13px; font-weight: 600; box-shadow: 0 6px 18px rgba(0,0,0,0.4);
+      transition: border-color 0.2s, background 0.2s; font-family: 'Inter', sans-serif;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .map-play-btn:hover, .map-play-btn:focus-visible {
+      border-color: var(--panel-border-hover); background: rgba(255,122,69,0.18);
+    }
+    .map-play-btn:disabled { opacity: 0.6; cursor: default; }
+
+    /* ikona shluku — společně v shared.css */
+
+    @media (max-width: 700px) {
+      .nav-bar { padding: 16px 20px; }
+      .map-wrap { padding: 0 12px; }
+      #travelMap, .map-empty { height: 56vh; }
+      .map-stats { gap: 14px; font-size: 12px; }
+      .map-play-btn { font-size: 12px; padding: 7px 12px; bottom: 10px; left: 10px; }
+    }
+  </style>
+<script src="/theme.js?v=2"></script>
+  <script src="/error-report.js?v=3"></script>
+</head>
+<body>
+  <a href="#mapWrap" class="skip-link">Přeskočit na obsah</a>
+  <div class="bg"></div>
+  <div class="stars" id="stars"></div>
+
+  <div class="nav-bar">
+    <a href="/" class="back-btn">← Zpět na vesmír</a>
+    <a href="/" class="nav-title">Moje diagnóza, můj vesmír</a>
+  </div>
+
+  <div class="page-header">
+    <h1 class="page-title" id="mapPageTitle">Mapa cest</h1>
+    <p class="page-subtitle" id="mapPageSubtitle">Místa, o kterých vyprávím — seřazená podle data jako trasa mezi hvězdami</p>
+    <p class="page-subtitle" id="mapJourneysLink"><a href="/cesty">🧭 Jen velké výlety s víc zastávkami →</a> · <a href="/fotomapa">📷 Mapa fotek →</a></p>
+    <p class="page-subtitle" id="mapBackToAllLink" hidden><a href="/cesty">← Všechny cesty</a></p>
+  </div>
+
+  <div class="map-wrap" id="mapWrap" tabindex="-1">
+    <div class="map-panel">
+      <div class="map-stats" id="mapStats" hidden></div>
+      <button type="button" class="map-theme-toggle" id="mapThemeToggle" title="Přepnout denní/noční mapu" aria-label="Přepnout denní/noční mapu">☀️</button>
+      <div id="travelMap"></div>
+      <button type="button" class="map-play-btn" id="mapPlayBtn" hidden>▶️ Přehrát trasu</button>
+      <div class="map-legend" id="mapLegend" hidden></div>
+    </div>
+  </div>
+
+  <script src="/shared.js?v=20261223"></script>
+  <script src="/photo-stops.js?v=1"></script>
+  <script src="/travel-map-core.js?v=20261010"></script>
+  <script>
+  document.addEventListener('DOMContentLoaded', async function() {
+    initStarfield(120);
+    initStarfieldParallax();
+
+    // ?subsection=ID zúží mapu jen na JEDNU cestu (podsekci) — odkazuje na
+    // to nová stránka /cesty. Bez parametru se nic nemění, chová se to
+    // přesně jako dřív (celý web najednou).
+    var params = new URLSearchParams(window.location.search);
+    var subsectionId = params.get('subsection');
+
+    if (subsectionId) {
+      document.getElementById('mapJourneysLink').hidden = true;
+      document.getElementById('mapBackToAllLink').hidden = false;
+      document.getElementById('mapPageSubtitle').textContent = 'Zastávky týhle cesty popořadě, jak na sebe navazovaly';
+      try {
+        var journeys = await TravelMapCore.getJourneys();
+        var journey = journeys.find(function (j) { return String(j.subsectionId) === String(subsectionId); });
+        if (journey) document.getElementById('mapPageTitle').textContent = journey.subsectionName;
+      } catch (e) { /* necháme obecný titulek "Mapa cest" */ }
+    }
+
+    // Veškerá logika (data, shluky, barvy, trasy, legenda, statistiky,
+    // denní/noční přepínač, přehrání trasy) žije v travel-map-core.js —
+    // tady se jen předají ID kontejnerů, co má tahle konkrétní stránka.
+    await TravelMapCore.render({
+      mapId: 'travelMap',
+      legendId: 'mapLegend',
+      statsId: 'mapStats',
+      playBtnId: 'mapPlayBtn',
+      themeToggleId: 'mapThemeToggle',
+      emptyClassName: 'map-empty',
+      subsectionId: subsectionId || undefined
+    });
+  });
+  </script>
+</body>
+</html>

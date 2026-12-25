@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <title>Výlet — Moje diagnóza, můj vesmír</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#08080f">
+  <link rel="icon" href="/favicon-32.png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="description" content="Celý výlet jako příběh v čase — díl po dílu.">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/shared.css?v=20261226">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <script>
+/* ▶ Playlist výletu — písničky z YouTube odkazů hrají za sebou (jen zvuk), ovládání je v plovoucí liště */
+window.VyPlaylist = (function () {
+  var list = [], idx = 0, playing = false, frame = null, bar = null, single = null, plBtn = null, plBox = null;
+  function ytId(u) { var m = String(u || '').match(/(?:youtu\.be\/|[?&]v=|\/embed\/|\/shorts\/)([\w-]{11})/); return m ? m[1] : ''; }
+  function post(o) { if (frame && frame.contentWindow) frame.contentWindow.postMessage(JSON.stringify(o), '*'); }
+  function ensureBar() {
+    if (bar) return bar;
+    bar = document.createElement('div'); bar.id = 'vyBar';
+    bar.innerHTML = '<button type="button" class="vb-prev" title="Předchozí">⏮</button><button type="button" class="vb-p" title="Hrát / pauza">⏸</button><button type="button" class="vb-next" title="Další">⏭</button><span class="vb-t"></span><button type="button" class="vb-x" title="Zastavit">✖</button>';
+    document.body.appendChild(bar);
+    bar.querySelector('.vb-p').onclick = toggle; bar.querySelector('.vb-next').onclick = function () { go(idx + 1); };
+    bar.querySelector('.vb-prev').onclick = function () { go(idx - 1); }; bar.querySelector('.vb-x').onclick = stop;
+    return bar;
+  }
+  function paint() { var b = ensureBar(); b.style.display = frame ? 'flex' : 'none'; b.querySelector('.vb-p').textContent = playing ? '⏸' : '▶'; b.querySelector('.vb-t').textContent = '🎵 ' + (idx + 1) + '/' + list.length + ' · ' + (list[idx] ? list[idx].t : ''); }
+  function go(i) {
+    if (i < 0) i = list.length - 1; if (i >= list.length) i = 0; idx = i;
+    if (frame) frame.remove();
+    frame = document.createElement('iframe'); frame.allow = 'autoplay; encrypted-media'; frame.title = 'Playlist výletu'; frame.referrerPolicy = 'strict-origin-when-cross-origin';
+    frame.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;border:0;left:0;top:0';
+    frame.onload = function () { post({ event: 'listening', id: 1, channel: 'widget' }); };
+    frame.src = 'https://www.youtube-nocookie.com/embed/' + list[idx].id + '?autoplay=1&playsinline=1&enablejsapi=1&rel=0';
+    document.body.appendChild(frame); playing = true; paint(); try { navigator.sendBeacon('/api/music/play', new Blob([JSON.stringify({ id: list[idx].id, title: list[idx].t })], { type: 'application/json' })); } catch (e) {}
+  }
+  function toggle() { if (!frame) return go(idx); post({ event: 'command', func: playing ? 'pauseVideo' : 'playVideo', args: [] }); playing = !playing; paint(); }
+  var savedList = null;
+  function stop() { if (frame) frame.remove(); frame = null; playing = false; if (single) { list = savedList || list; single = null; savedList = null; } paint(); }
+  window.addEventListener('message', function (e) {
+    if (!frame || e.source !== frame.contentWindow) return;
+    var d = e.data; try { if (typeof d === 'string') d = JSON.parse(d); } catch (x) { return; }
+    if (!d) return;
+    var st = d.event === 'onStateChange' ? d.info : (d.info && d.event === 'infoDelivery' ? d.info.playerState : undefined);
+    if (st === 0) { if (single) stop(); else go(idx + 1); }
+  });
+  function btn() {
+    if (!list.length) return;
+    if (!plBtn) {
+      if (!plBox) { plBox = document.createElement('div'); plBox.className = 'vy-music'; var d = document.getElementById('vyDesc'); if (!d) return; d.insertAdjacentElement('afterend', plBox); }
+      plBtn = document.createElement('button'); plBtn.type = 'button'; plBtn.className = 'vy-plist'; plBtn.onclick = function () { if (single) stop(); go(0); }; plBox.appendChild(plBtn);
+    }
+    plBtn.textContent = '▶ Přehrát celý výlet (' + list.length + ')';
+  }
+  return {
+    init: function (music, box) {
+      list = (music || []).map(function (m) { return m && m.t ? { t: m.t, id: ytId(m.u) } : null; }).filter(function (x) { return x && x.id; });
+      plBox = box; btn();
+    },
+    /* hudba z jednotlivých dílů (písnička k článku) se přidá do playlistu výletu */
+    addTracks: function (arr) {
+      (arr || []).forEach(function (t) { if (t && /^[\w-]{11}$/.test(t.id || '') && !list.some(function (x) { return x.id === t.id; })) list.push({ t: t.t || 'Píseň z výletu', id: t.id }); });
+      btn();
+    },
+    /* přehraje jen jednu písničku (z bubliny na mapě) */
+    playOne: function (id, t) {
+      if (single && single.id === id && frame && playing) { stop(); return false; }
+      if (!single) savedList = list;
+      single = { id: id, t: t || 'Píseň z výletu' }; list = [single]; go(0);
+      return true;
+    }
+  };
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    .nav-bar { position: relative; z-index: 10; display: flex; align-items: center; justify-content: space-between; padding: 20px 40px; }
+    .back-btn { display: inline-flex; align-items: center; gap: 8px; background: var(--panel-solid); border: 1px solid rgba(255,122,69,0.35); color: var(--parchment); padding: 10px 22px; border-radius: 30px; font-size: 14px; font-weight: 600; text-decoration: none; transition: all .3s; }
+    .back-btn:hover { border-color: var(--ember); background: rgba(255,122,69,0.18); }
+    .nav-title { font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 700; color: var(--ember); text-decoration: none; }
+    .page-header { position: relative; z-index: 10; text-align: center; padding: 6px 20px 26px; }
+    .page-kicker { font: 600 12px 'Space Grotesk', sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--nova); margin-bottom: 8px; }
+    .page-title { font-family: 'Space Grotesk', sans-serif; font-size: clamp(26px, 4.5vw, 44px); font-weight: 700; color: var(--parchment); }
+    .page-subtitle { color: var(--mist); font-size: 14.5px; margin-top: 10px; }
+    .wrap { position: relative; z-index: 10; max-width: 820px; margin: 0 auto; padding: 0 20px 70px; }
+    .tl { position: relative; padding-left: 34px; }
+    .tl::before { content: ''; position: absolute; left: 11px; top: 8px; bottom: 8px; width: 2px; background: linear-gradient(to bottom, var(--nova), var(--ember), var(--aurora)); opacity: .6; }
+    .tl-item { position: relative; margin-bottom: 26px; }
+    .tl-dot { position: absolute; left: -34px; top: 6px; width: 24px; height: 24px; border-radius: 50%; background: #0b0b1a; border: 2px solid var(--ember);
+      color: var(--ember); font: 700 12px 'Space Grotesk', sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 12px rgba(255,122,69,.5); }
+    .tl-card { display: block; text-decoration: none; color: var(--parchment); background: var(--panel-solid); border: 1px solid var(--panel-border); border-radius: 16px; overflow: hidden; transition: transform .25s, border-color .25s, box-shadow .25s; }
+    .tl-card:hover, .tl-card:focus-visible { transform: translateY(-3px); border-color: var(--ember); box-shadow: 0 14px 36px rgba(0,0,0,.4); }
+    .tl-card img { display: block; width: 100%; height: 210px; object-fit: cover; filter: saturate(1.05) brightness(.92); }
+    .tl-body { padding: 16px 18px 18px; }
+    .tl-meta { font-size: 12.5px; color: var(--mist); margin-bottom: 6px; }
+    .tl-title { font: 700 21px/1.25 'Space Grotesk', sans-serif; margin-bottom: 8px; }
+    .tl-ex { font-size: 15px; line-height: 1.6; color: #d8d6e8; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .tl-take { margin-top: 12px; padding: 10px 14px; border-left: 3px solid var(--nova); background: rgba(47,230,201,.07); border-radius: 0 10px 10px 0; font: 500 15.5px/1.5 'Space Grotesk', sans-serif; color: var(--parchment); }
+    .tl-take small { display: block; font: 600 11px 'Space Grotesk', sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--nova); margin-bottom: 3px; }
+    .tl-cta { display: inline-block; margin-top: 12px; color: var(--ember); font: 700 14px 'Space Grotesk', sans-serif; }
+    .vy-map-wrap { position: relative; z-index: 10; max-width: 1000px; margin: 0 auto 26px; padding: 0 20px; }
+    .vy-map-wrap[hidden] { display: none; }
+    #vyMap { width: 100%; height: clamp(280px, 46vh, 460px); border-radius: 16px; border: 1px solid var(--panel-border); overflow: hidden; background: #0b0b1a; box-shadow: 0 14px 40px rgba(0,0,0,.4); }
+    #vyMap .leaflet-tile-pane { will-change: transform; transform: translateZ(0); filter: invert(1) hue-rotate(180deg) brightness(.82) contrast(.92) saturate(.7); }
+    #vyMap .leaflet-control-attribution { background: rgba(8,8,15,.7) !important; color: var(--mist) !important; font-size: 10px; }
+    #vyMap .leaflet-control-attribution a { color: var(--mist) !important; }
+    #vyMap .leaflet-control-zoom a { background: rgba(14,14,28,.92) !important; color: var(--parchment) !important; border-color: rgba(255,255,255,.18) !important; }
+    .vy-pin { width: 28px; height: 28px; border-radius: 50%; background: #0b0b1a; border: 2px solid var(--ember); color: var(--ember); font: 700 13px 'Space Grotesk', sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 14px rgba(255,122,69,.65); cursor: pointer; }
+    .vy-pin.on { background: var(--ember); color: #0b0b1a; }
+    .vy-pin.end { border-color: var(--nova); color: var(--nova); box-shadow: 0 0 14px rgba(47,230,201,.6); }
+    .vy-pin.end.on { background: var(--nova); color: #0b0b1a; }
+    .vy-sub { width: 9px; height: 9px; border-radius: 50%; background: var(--ember); border: 2px solid #0b0b1a; box-shadow: 0 0 8px rgba(255,122,69,.8); }
+    .vy-tip { background: rgba(8,8,15,.92); border: 1px solid rgba(255,122,69,.5); color: var(--parchment); border-radius: 8px; font: 600 12.5px 'Space Grotesk', sans-serif; padding: 5px 9px; box-shadow: none; }
+    .vy-tip::before { display: none; }
+    .tl-item.flash .tl-card { border-color: var(--ember); box-shadow: 0 0 0 2px rgba(255,122,69,.5), 0 14px 36px rgba(0,0,0,.4); }
+    .vy-legend { display: flex; gap: 8px; overflow-x: auto; padding: 12px 2px 4px; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+    .vy-chip { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 14px 6px 8px; border-radius: 22px; border: 1px solid var(--panel-border); background: var(--panel-solid); color: var(--parchment); font: 600 13px 'Space Grotesk', sans-serif; cursor: pointer; }
+    .vy-chip i { font-style: normal; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--c, var(--ember)); color: var(--c, var(--ember)); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
+    .vy-chip.on { border-color: var(--c, var(--ember)); box-shadow: 0 0 0 1px var(--c, var(--ember)); }
+    .vy-chip.vy-all { padding: 6px 14px; color: var(--mist); }
+    .vy-flag { font: 800 11px 'Space Grotesk', sans-serif; letter-spacing: .08em; padding: 3px 8px; border-radius: 6px; text-align: center; color: #0b0b1a; }
+    .vy-start { background: #9be15d; } .vy-goal { background: #ff7a9c; }
+    .vy-arr { font-size: 15px; line-height: 16px; text-align: center; text-shadow: 0 0 4px #000; }
+    .vy-link { margin: 0 0 10px; padding: 7px 12px; border-left: 3px solid var(--c, var(--ember)); background: rgba(255,255,255,.04); border-radius: 0 10px 10px 0; font: 600 13px 'Space Grotesk', sans-serif; color: var(--mist); }
+    .vy-link-no { --c: #888; color: #a89fbf; font-weight: 500; }
+    .vy-mapnote { text-align: center; color: var(--mist); font-size: 12.5px; margin-top: 8px; }
+    .vy-hero { max-width: 760px; margin: 0 auto 14px; }
+    .vy-cover { display: block; width: 100%; max-height: 240px; object-fit: cover; border-radius: 16px; border: 1px solid var(--panel-border); margin: 0 auto 16px; box-shadow: 0 14px 36px rgba(0,0,0,.4); }
+    .vy-plist { display: block; margin: 10px auto 0; border: 0; border-radius: 999px; padding: 9px 18px; background: #c9a3ff; color: #111; font: 700 14px 'Space Grotesk', sans-serif; cursor: pointer; }
+    #vyBar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 14px; z-index: 9000; display: none; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 999px; background: rgba(20,20,35,.95); color: #fff; box-shadow: 0 4px 18px rgba(0,0,0,.45); font: 500 14px sans-serif; max-width: 94vw; }
+    #vyBar button { border: 0; background: none; color: #fff; cursor: pointer; font-size: 16px; padding: 4px 6px; }
+    #vyBar .vb-p { width: 34px; height: 34px; border-radius: 50%; background: #c9a3ff; color: #111; font-size: 15px; }
+    #vyBar .vb-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 42vw; }
+    .vy-music { max-width: 640px; margin: 14px auto 0; text-align: left; font-size: 14.5px; color: #d8d6e8; }
+    .vy-music h3 { font: 700 13px 'Space Grotesk', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #ffb48a; margin-bottom: 6px; text-align: center; }
+    .vy-music ul { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 8px; justify-content: center; padding: 0; margin: 0; }
+    .vy-music li { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: 18px; padding: 4px 12px; }
+    .vy-music a { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+    .vy-desc { max-width: 640px; margin: 12px auto 0; color: #d8d6e8; font-size: 15.5px; line-height: 1.6; }
+    .vy-play { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 16px; border-radius: 22px; border: 1px solid var(--ember); background: rgba(255,122,69,.16); color: var(--parchment); font: 700 13px 'Space Grotesk', sans-serif; cursor: pointer; }
+    .vy-reel { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 1000; display: flex; gap: 8px; justify-content: center; pointer-events: none; }
+    .vy-reel div { width: 30vw; max-width: 150px; aspect-ratio: 4/3; border-radius: 10px; background-size: cover; background-position: center; border: 2px solid rgba(255,255,255,.85); box-shadow: 0 6px 22px rgba(0,0,0,.6); animation: vyPop .6s cubic-bezier(.2,.9,.3,1.2) both; }
+    .vy-reel div:nth-child(2) { animation-delay: .15s; } .vy-reel div:nth-child(3) { animation-delay: .3s; }
+    @keyframes vyPop { from { opacity: 0; transform: translateY(24px) scale(.7) rotate(-4deg); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .vy-reel div { animation: none; } }
+    .vy-play.on { background: var(--ember); color: #0b0b1a; }
+    .vy-car { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 3px solid var(--ember); box-shadow: 0 0 0 4px rgba(255,122,69,.35), 0 0 18px var(--ember); }
+    .vy-pop { min-width: 150px; max-width: 230px; font-family: 'Space Grotesk', sans-serif; }
+    .vy-pop b { display: block; font-size: 14px; margin-bottom: 2px; }
+    .vy-pop small { display: block; color: #555; margin-bottom: 6px; }
+    .vy-pop .ph { display: flex; gap: 4px; margin-bottom: 6px; }
+    .vy-pop .ph img { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; cursor: zoom-in; }
+    .vy-pop button { border: 0; background: #ff7a45; color: #0b0b1a; font: 700 12px 'Space Grotesk', sans-serif; padding: 6px 10px; border-radius: 8px; cursor: pointer; }
+    .vy-note { width: 30px; height: 30px; border-radius: 50% 50% 50% 4px; background: #fff7e0; border: 2px solid #ffd36b; display: flex; align-items: center; justify-content: center; font-size: 16px; box-shadow: 0 4px 12px rgba(0,0,0,.45); }
+    .vy-ntip { background: #fff7e0 !important; color: #2a2230 !important; border: 1px solid #ffd36b !important; font: 600 12px 'Space Grotesk', sans-serif !important; max-width: 190px; white-space: normal !important; }
+    .vy-ntip:before { display: none !important; }
+    .vy-notes { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
+    .vy-notes span { font-size: 13px; padding: 4px 10px; border-radius: 14px; background: rgba(255,211,107,.14); border: 1px solid rgba(255,211,107,.4); color: #ffe9b0; }
+    .vy-sum { max-width: 760px; margin: 0 auto 26px; padding: 16px 18px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px solid var(--panel-border); }
+    .vy-sum h2 { margin: 0 0 10px; font: 700 15px 'Space Grotesk', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--nova, #2fe6c9); }
+    .vy-facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+    .vy-facts span { padding: 6px 12px; border-radius: 16px; background: rgba(255,255,255,.07); font: 600 13.5px 'Space Grotesk', sans-serif; }
+    .vy-sum ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+    .vy-sum li { font-size: 14px; line-height: 1.45; color: #e6e1f5; }
+    .vy-sum li b { color: var(--parchment, #f8f5ef); }
+    .vy-readbtn { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; min-height: 44px; padding: 8px 20px; border-radius: 24px; border: 1px solid var(--ember); background: rgba(255,122,69,.16); color: var(--parchment); font: 700 14px 'Space Grotesk', sans-serif; cursor: pointer; }
+    .vy-ph { width: 46px; height: 46px; border-radius: 50%; border: 3px solid #fff; background-size: cover; background-position: center; box-shadow: 0 4px 14px rgba(0,0,0,.55); cursor: zoom-in; }
+    html.reading .vy-map-wrap { position: fixed; top: 0; left: 0; right: 0; z-index: 20; margin: 0; padding: 6px 12px 10px; background: linear-gradient(#0b0b1a 86%, transparent); }
+    html.reading body { padding-top: calc(32vh + 24px); }
+    html.reading .page-header, html.reading .nav-bar { display: none; }
+    html.reading #vyMap { height: 32vh; }
+    html.reading .vy-legend, html.reading .vy-mapnote { display: none; }
+    .rd-part { max-width: 720px; margin: 0 auto 44px; scroll-margin-top: 36vh; }
+    .rd-part h2 { margin: 0 0 4px; font: 700 26px/1.2 'Space Grotesk', sans-serif; }
+    .rd-meta { margin: 0 0 16px; color: var(--mist); font-size: 13.5px; }
+    .rd-body { font-size: 17px; line-height: 1.75; color: #ebe8f5; }
+    .rd-body img { max-width: 100%; height: auto; border-radius: 12px; }
+    .rd-body iframe, .rd-body video { max-width: 100%; }
+    .rd-sep { text-align: center; color: var(--mist); margin: -18px 0 30px; letter-spacing: .4em; }
+    html.embed body { background: transparent; }
+    html.embed .nav-bar, html.embed .bg, html.embed .stars, html.embed .skip-link { display: none !important; }
+    html.embed .page-header { padding-top: 16px; }
+    html.embed .page-kicker { display: none; }
+    .empty { text-align: center; color: var(--mist); padding: 40px 0; }
+    @media (max-width: 640px) { .nav-bar { padding: 14px 16px; } .wrap { padding: 0 14px 50px; } .tl-card img { height: 170px; } }
+  </style>
+  <script src="/theme.js?v=2"></script>
+  <script src="/motion.js?v=1" defer></script>
+  <script src="/error-report.js?v=3"></script>
+</head>
+<body>
+  <a href="#vyMain" class="skip-link">Přeskočit na obsah</a>
+  <div class="bg"></div>
+  <div class="stars" id="stars"></div>
+  <div class="nav-bar">
+    <a href="/" class="back-btn">← Zpět na vesmír</a>
+    <a href="/" class="nav-title">Moje diagnóza, můj vesmír</a>
+  </div>
+  <div class="page-header">
+    <div class="page-kicker">🧭 Celý výlet</div>
+    <h1 class="page-title" id="vyTitle">Výlet</h1>
+    <div class="vy-hero"><img class="vy-cover" id="vyCover" alt="" hidden></div>
+    <p class="page-subtitle" id="vySub"></p>
+    <p class="vy-desc" id="vyDesc" hidden></p>
+  </div>
+  <section class="vy-map-wrap" id="vyMapWrap" hidden aria-label="Mapa výletu se zastávkami">
+    <div id="vyMap"></div>
+    <div class="vy-legend" id="vyLegend"></div>
+    <p class="vy-mapnote" id="vyMapNote"></p>
+  </section>
+  <main class="wrap" id="vyMain" tabindex="-1"><div class="tl" id="tl"><div class="empty">Načítám…</div></div></main>
+
+  <script src="/photo-stops.js?v=1"></script>
+  <script src="/photo-viewer.js?v=1"></script>
+  <script src="/shared.js?v=20261223"></script>
+  <script>
+  var EMBED = /[?&]embed=1/.test(location.search);
+  if (EMBED) document.documentElement.classList.add('embed');
+  document.addEventListener('DOMContentLoaded', async function () {
+    if (typeof initStarfield === 'function' && !EMBED) initStarfield(120);
+    var q = new URLSearchParams(location.search);
+    var sec = q.get('s') || '', sub = q.get('sub') || '';
+    var tl = document.getElementById('tl');
+    function ts(a) { if (a.date) { var t = new Date(a.date).getTime(); if (!isNaN(t)) return t; } return typeof a.created === 'number' ? a.created : 0; }
+    function plain(a) { return (a.excerpt && a.excerpt.trim()) ? a.excerpt.trim() : String(a.content || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 220); }
+    function fmt(d) { try { return new Date(d).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } }
+
+    function validPt(s) { return s && typeof s.lat === 'number' && isFinite(s.lat) && typeof s.lng === 'number' && isFinite(s.lng); }
+    function km(a, b) { var R = 6371, r = Math.PI / 180, dl = (b[0] - a[0]) * r, dn = (b[1] - a[1]) * r, h = Math.sin(dl / 2) * Math.sin(dl / 2) + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dn / 2) * Math.sin(dn / 2); return 2 * R * Math.asin(Math.sqrt(h)); }
+    var PAL = ['#ff7a45', '#2fe6c9', '#8f6bff', '#ffd36b', '#ff7a9c', '#7fd6ff', '#9be15d'];
+    function col(i) { return PAL[i % PAL.length]; }
+    function bearing(a, b) { var r = Math.PI / 180, y = Math.sin((b[1] - a[1]) * r) * Math.cos(b[0] * r), x = Math.cos(a[0] * r) * Math.sin(b[0] * r) - Math.sin(a[0] * r) * Math.cos(b[0] * r) * Math.cos((b[1] - a[1]) * r); return Math.atan2(y, x) / r; }
+    function legsOf(list) {
+      return list.map(function (a) {
+        var st = (Array.isArray(a.stops) && a.stops.length >= 2) ? a.stops : [{ lat: a.lat, lng: a.lng, place: a.place, note: a.placeNote }];
+        return st.filter(validPt).map(function (p) { return { ll: [p.lat, p.lng], place: p.place || '', note: String(p.note || '').trim() }; });
+      });
+    }
+    /* Spojnice mezi díly do seznamu: „🛣️ 120 km dál → České Budějovice“ — ať je vidět, jak na sebe díly navazují. */
+    function addLinks(list, legs) {
+      var prevI = -1;
+      legs.forEach(function (g, i) {
+        var el = document.getElementById('vy-' + i); if (!el) return;
+        if (!g.length) { var nm = document.createElement('div'); nm.className = 'vy-link vy-link-no'; nm.textContent = 'Tenhle díl nemá zadanou zastávku, na mapě chybí.'; el.insertBefore(nm, el.firstChild); return; }
+        if (prevI >= 0) {
+          var from = legs[prevI][legs[prevI].length - 1], to = g[0], d = km(from.ll, to.ll);
+          var l = document.createElement('div'); l.className = 'vy-link'; l.style.setProperty('--c', col(i));
+          l.textContent = d < 0.5 ? '📍 Navazuje přímo: ' + (to.place || list[i].title) : '🛣️ ' + (from.place || 'předchozí zastávka') + ' → ' + (to.place || list[i].title) + ' · ' + Math.round(d) + ' km';
+          el.insertBefore(l, el.firstChild);
+        }
+        prevI = i;
+      });
+    }
+    function drawMap(list) {
+      if (typeof L === 'undefined') return;
+      var legs = legsOf(list);
+      var all = []; legs.forEach(function (g) { g.forEach(function (p) { all.push(p.ll); }); });
+      addLinks(list, legs);
+      legs.forEach(function (g, i) { var d = document.querySelector('#vy-' + i + ' .tl-dot'); if (d) { d.style.borderColor = col(i); d.style.color = col(i); d.style.boxShadow = '0 0 12px ' + col(i) + '88'; } });
+      if (!all.length) return;
+      var wrap = document.getElementById('vyMapWrap'); wrap.hidden = false;
+      var map = L.map('vyMap', { scrollWheelZoom: false, zoomControl: true, tap: true, preferCanvas: true, fadeAnimation: false, zoomSnap: 0.5, wheelPxPerZoomLevel: 90 });
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 19, subdomains: 'abc', updateWhenZooming: false, keepBuffer: 4 }).addTo(map);
+      var lines = [], segs = [], prev = null, total = 0, firstIdx = -1, lastIdx = -1, kmLeg = [];
+      legs.forEach(function (g, i) { if (g.length) { if (firstIdx < 0) firstIdx = i; lastIdx = i; } });
+      var stopMk = {};
+      function popupFor(i, k, p) {
+        var a = list[i], el = document.createElement('div'); el.className = 'vy-pop';
+        var b = document.createElement('b'); b.textContent = (i + 1) + ' · ' + (a.title || 'Bez názvu'); el.appendChild(b);
+        if (p.place) { var sm = document.createElement('small'); sm.textContent = '📍 ' + p.place; el.appendChild(sm); }
+        if (p.note) { var nt = document.createElement('div'); nt.style.cssText = 'margin:0 0 6px;font-size:13px;line-height:1.4;color:#2a2230'; nt.textContent = '💬 ' + p.note; el.appendChild(nt); }
+        var ph = []; try { ph = window.PhotoStops ? PhotoStops.photosForStop(a, k, 3) : []; } catch (e) {}
+        if (!ph.length && k === 0 && a.coverUrl) ph = [a.coverUrl];
+        if (ph.length) { var row = document.createElement('div'); row.className = 'ph';
+          ph.forEach(function (u, n) { var im = document.createElement('img'); im.src = u; im.alt = ''; im.loading = 'lazy'; im.onclick = function () { if (window.PhotoViewer) PhotoViewer.open(ph, n); }; row.appendChild(im); });
+          el.appendChild(row); }
+        /* 🌦️ Počasí tehdy (Open-Meteo archiv, zdarma bez klíče) — načte se až po otevření bubliny. */
+        var wd = (a.date || '').slice(0, 10);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(wd)) {
+          var wx = document.createElement('div'); wx.className = 'vy-wx'; wx.style.cssText = 'margin:0 0 6px;font-size:13px;color:#2a2230';
+          el.appendChild(wx);
+          el._wx = function () {
+            var key = 'wx:' + p.ll[0].toFixed(2) + ',' + p.ll[1].toFixed(2) + ':' + wd;
+            try { var c = localStorage.getItem(key); if (c) { wx.textContent = c; return; } } catch (e) {}
+            fetch('https://archive-api.open-meteo.com/v1/archive?latitude=' + p.ll[0] + '&longitude=' + p.ll[1] + '&start_date=' + wd + '&end_date=' + wd + '&daily=weathercode,temperature_2m_max,temperature_2m_min&timezone=auto')
+              .then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+                var D = d && d.daily; if (!D || !D.time || !D.time.length || D.temperature_2m_max[0] == null) return;
+                var c0 = D.weathercode[0], ic = c0 === 0 ? '☀️' : c0 <= 2 ? '🌤️' : c0 === 3 ? '☁️' : c0 <= 48 ? '🌫️' : c0 <= 67 ? '🌧️' : c0 <= 77 ? '❄️' : c0 <= 82 ? '🌦️' : c0 <= 86 ? '🌨️' : '⛈️';
+                var t = ic + ' Tehdy ' + Math.round(D.temperature_2m_max[0]) + ' °C (v noci ' + Math.round(D.temperature_2m_min[0]) + ' °C)';
+                wx.textContent = t; try { localStorage.setItem(key, t); } catch (e) {}
+              }).catch(function () {});
+          };
+        }
+        /* 🎵 Písnička k tomuto dílu (z políčka 🎵 u článku) */
+        if (a.music && /^[\w-]{11}$/.test(a.music.id || '') && window.VyPlaylist) {
+          var mu = document.createElement('button'); mu.type = 'button'; mu.style.cssText = 'display:block;width:100%;margin:0 0 6px;padding:6px 8px;border:1px solid #c9a3ff;border-radius:8px;background:#f3ebff;color:#2a2230;font:500 13px sans-serif;text-align:left;cursor:pointer';
+          var mt = a.music.title || 'Píseň k dílu';
+          mu.textContent = '🎵 ' + mt + '  ▶';
+          mu.onclick = function (ev) { ev.stopPropagation(); var on = VyPlaylist.playOne(a.music.id, mt); mu.textContent = '🎵 ' + mt + (on ? '  ⏸' : '  ▶'); };
+          el.appendChild(mu);
+          if (a.music.note) { var mn = document.createElement('div'); mn.style.cssText = 'margin:0 0 6px;font-size:12.5px;font-style:italic;color:#5a4a68'; mn.textContent = '♪ ' + a.music.note; el.appendChild(mn); }
+        }
+        var bt = document.createElement('button'); bt.type = 'button'; bt.textContent = 'Přejít na díl ↓'; bt.onclick = function () { map.closePopup(); go(i); }; el.appendChild(bt);
+        return el;
+      }
+      function go(i) {
+        var el = document.getElementById('vy-' + i); if (!el) return;
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.classList.add('flash'); setTimeout(function () { el.classList.remove('flash'); }, 2200);
+        focus(i);
+      }
+      function focus(i) {
+        var pts = []; if (legs[i]) legs[i].forEach(function (p) { pts.push(p.ll); });
+        if (i > 0 && legs[i].length) { for (var q = i - 1; q >= 0; q--) if (legs[q].length) { pts.push(legs[q][legs[q].length - 1].ll); break; } }
+        if (pts.length > 1) map.fitBounds(L.latLngBounds(pts), { padding: [50, 50], maxZoom: 12 }); else if (pts.length) map.setView(pts[0], 11);
+        document.querySelectorAll('#vyLegend .vy-chip').forEach(function (c) { c.classList.toggle('on', +c.getAttribute('data-i') === i); });
+      }
+      legs.forEach(function (g, i) {
+        if (!g.length) return;
+        var c = col(i), pts = g.map(function (p) { return p.ll; }), dist = 0;
+        if (prev && km(prev, pts[0]) > 0.05) {
+          L.polyline([prev, pts[0]], { color: c, weight: 3, opacity: .7, dashArray: '6 8' }).addTo(map);
+          segs.push([prev, pts[0], c]); dist += km(prev, pts[0]);
+        }
+        if (pts.length > 1) {
+          L.polyline(pts, { color: c, weight: 4.5, opacity: .95 }).addTo(map);
+          for (var k = 1; k < pts.length; k++) { dist += km(pts[k - 1], pts[k]); segs.push([pts[k - 1], pts[k], c]); }
+        }
+        total += dist; kmLeg[i] = dist;
+        g.forEach(function (p, k) {
+          if (k > 0) stopMk[i + ':' + k] = L.marker(p.ll, { icon: L.divIcon({ className: '', html: '<div class="vy-sub" style="background:' + c + '"></div>', iconSize: [9, 9], iconAnchor: [5, 5] }), keyboard: false })
+            .bindTooltip(p.place || (list[i].title || ''), { className: 'vy-tip', direction: 'top', offset: [0, -6] }).addTo(map).bindPopup(popupFor(i, k, p), { closeButton: true, autoPanPadding: [30, 30] });
+        });
+        var isEnd = (i === lastIdx && lastIdx !== firstIdx);
+        var m = L.marker(g[0].ll, { icon: L.divIcon({ className: '', html: '<div class="vy-pin" style="border-color:' + c + ';color:' + c + ';box-shadow:0 0 14px ' + c + '99">' + (i + 1) + '</div>', iconSize: [28, 28], iconAnchor: [14, 14] }), title: list[i].title || '', zIndexOffset: 100 })
+          .bindTooltip((i + 1) + ' · ' + (list[i].title || 'Bez názvu') + (g[0].place ? ' — ' + g[0].place : ''), { className: 'vy-tip', direction: 'top', offset: [0, -14] }).addTo(map);
+        m.bindPopup(popupFor(i, 0, g[0]), { closeButton: true, autoPanPadding: [30, 30] }); stopMk[i + ':0'] = m;
+        prev = pts[pts.length - 1];
+      });
+      /* START a CÍL — celá cesta má jasný začátek a konec. */
+      var A = all[0], Z = all[all.length - 1];
+      if (all.length > 1) {
+        L.marker(A, { icon: L.divIcon({ className: '', html: '<div class="vy-flag vy-start">START</div>', iconSize: [52, 20], iconAnchor: [26, 36] }), interactive: false, zIndexOffset: 300 }).addTo(map);
+        L.marker(Z, { icon: L.divIcon({ className: '', html: '<div class="vy-flag vy-goal">CÍL</div>', iconSize: [40, 20], iconAnchor: [20, 36] }), interactive: false, zIndexOffset: 300 }).addTo(map);
+      }
+      /* Šipky ve směru jízdy. */
+      var arrows = L.layerGroup().addTo(map);
+      function drawArrows() {
+        arrows.clearLayers();
+        segs.forEach(function (sg) {
+          var p1 = map.latLngToLayerPoint(sg[0]), p2 = map.latLngToLayerPoint(sg[1]);
+          if (p1.distanceTo(p2) < 70) return;
+          var mid = L.latLng((sg[0][0] + sg[1][0]) / 2, (sg[0][1] + sg[1][1]) / 2);
+          var ang = Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI;
+          L.marker(mid, { icon: L.divIcon({ className: '', html: '<div class="vy-arr" style="color:' + sg[2] + ';transform:rotate(' + ang + 'deg)">➤</div>', iconSize: [16, 16], iconAnchor: [8, 8] }), interactive: false, keyboard: false }).addTo(arrows);
+        });
+      }
+      map.on('zoomend', drawArrows);
+      function fit() { if (all.length === 1) map.setView(all[0], 9); else map.fitBounds(L.latLngBounds(all), { padding: [44, 44] }); }
+      fit(); drawArrows();
+      setTimeout(function () { map.invalidateSize(); fit(); drawArrows(); }, 250);
+      /* Legenda: jedna „etapa“ na díl — Díl 1: Praha → Tábor · 62 km. Klepnutí přiblíží daný úsek. */
+      var lg = document.getElementById('vyLegend'); lg.textContent = '';
+      legs.forEach(function (g, i) {
+        if (!g.length) return;
+        var chip = document.createElement('button'); chip.type = 'button'; chip.className = 'vy-chip'; chip.setAttribute('data-i', i); chip.style.setProperty('--c', col(i));
+        var a = g[0].place, b = g[g.length - 1].place;
+        chip.innerHTML = '<i>' + (i + 1) + '</i><span></span>';
+        chip.lastChild.textContent = (a && b && a !== b ? a + ' → ' + b : (a || list[i].title || 'Díl ' + (i + 1))) + (kmLeg[i] > 1 ? ' · ' + Math.round(kmLeg[i]) + ' km' : '');
+        chip.onclick = function () { focus(i); };
+        lg.appendChild(chip);
+      });
+      if (window.VyPlaylist) VyPlaylist.addTracks(list.filter(function (a) { return a.music && a.music.id; }).map(function (a) { return { id: a.music.id, t: a.music.title }; }));
+      map.on('popupopen', function (e) { var c = e.popup.getContent(); if (c && c._wx) { var f = c._wx; c._wx = null; f(); } });
+      /* 📅 Dny výletu: klepnutí přiblíží mapu na to, kde jsem byl ten den. */
+      (function () {
+        var days = [], idxOf = {};
+        list.forEach(function (a, i) { var d = (a.date || '').slice(0, 10) || (a.created ? new Date(a.created).toISOString().slice(0, 10) : ''); if (!d) return; if (!(d in idxOf)) { idxOf[d] = days.length; days.push({ d: d, ix: [] }); } days[idxOf[d]].ix.push(i); });
+        if (days.length < 2) return;
+        var row = document.createElement('div'); row.className = 'vy-legend'; row.id = 'vyDays';
+        days.forEach(function (day, n) {
+          var pts = []; day.ix.forEach(function (i) { legs[i] && legs[i].forEach(function (p) { pts.push(p.ll); }); });
+          if (!pts.length) return;
+          var chip = document.createElement('button'); chip.type = 'button'; chip.className = 'vy-chip'; chip.style.setProperty('--c', col(n));
+          var dt = new Date(day.d + 'T12:00:00'); chip.innerHTML = '<i>📅</i><span></span>';
+          chip.lastChild.textContent = 'Den ' + (n + 1) + ' · ' + dt.getDate() + '. ' + (dt.getMonth() + 1) + '.';
+          chip.onclick = function () { if (pts.length > 1) map.fitBounds(L.latLngBounds(pts), { padding: [50, 50], maxZoom: 13 }); else map.setView(pts[0], 12); var el = document.getElementById('vy-' + day.ix[0]); if (el) { el.classList.add('flash'); setTimeout(function () { el.classList.remove('flash'); }, 2200); } };
+          row.appendChild(chip);
+        });
+        if (row.children.length > 1) lg.parentNode.insertBefore(row, lg);
+      })();
+      /* 💬 Poznámka k zastávce („co se tu dělo“): bublinka u pinu. */
+      var sCount = 0; legs.forEach(function (g) { g.forEach(function (p) { if (p.note) sCount++; }); });
+      legs.forEach(function (g, i) {
+        g.forEach(function (p, k) {
+          if (!p.note) return;
+          var mk = L.marker([p.ll[0], p.ll[1]], { icon: L.divIcon({ className: '', html: '<div class="vy-note">💬</div>', iconSize: [30, 30], iconAnchor: [-2, 40] }), zIndexOffset: 400, keyboard: false }).addTo(map);
+          mk.bindTooltip(p.note, { className: 'vy-ntip', direction: 'right', offset: [34, -14], permanent: sCount <= 6 });
+          mk.on('click', function () { var s2 = stopMk[i + ':' + k]; if (s2) s2.openPopup(); });
+        });
+      });
+
+      /* 📸 Náhledy fotek u zastávek (jen při přiblížení, ať mapa nebývá přeplněná). */
+      var phLayer = L.layerGroup();
+      if (window.PhotoStops) legs.forEach(function (g, i) {
+        g.forEach(function (p, k) {
+          var ph = []; try { ph = PhotoStops.photosForStop(list[i], k, 3); } catch (e) {}
+          if (!ph.length) return;
+          var mk = L.marker(p.ll, { icon: L.divIcon({ className: '', html: '<div class="vy-ph" style="background-image:url(&quot;' + String(ph[0]).replace(/["'()\\]/g, '') + '&quot;)"></div>', iconSize: [46, 46], iconAnchor: [60, 52] }), zIndexOffset: 300, keyboard: false });
+          mk.on('click', function () { if (window.PhotoViewer) PhotoViewer.open(ph, 0); });
+          mk.addTo(phLayer);
+        });
+      });
+      function syncPh() { var on = map.getZoom() >= 9; if (on && !map.hasLayer(phLayer)) phLayer.addTo(map); if (!on && map.hasLayer(phLayer)) map.removeLayer(phLayer); }
+      map.on('zoomend', syncPh); syncPh();
+      window.__vyFocus = function (i) { try { focus(i); } catch (e) {} };
+
+      /* 💬 Vlastní poznámky autora (článek.mapNotes): bublinka u zastávky nebo uprostřed úseku cesty. */
+      var nCount = 0; list.forEach(function (a) { nCount += (Array.isArray(a.mapNotes) ? a.mapNotes.length : 0); });
+      legs.forEach(function (g, i) {
+        var ns = Array.isArray(list[i].mapNotes) ? list[i].mapNotes : []; if (!g.length) return;
+        var slot = {};
+        ns.forEach(function (n) {
+          if (!n || !n.text) return;
+          var k = Math.min(Math.max(+n.k || 0, 0), g.length - 1), ll;
+          if (n.at === 'leg' && k > 0) ll = [(g[k - 1].ll[0] + g[k].ll[0]) / 2, (g[k - 1].ll[1] + g[k].ll[1]) / 2]; else ll = g[k].ll;
+          var key = n.at + k, c = slot[key] = (slot[key] || 0) + 1;   /* víc poznámek na jednom místě: lehce poodsadit */
+          if (c > 1) ll = [ll[0] - 0.012 * (c - 1), ll[1] + 0.012 * (c - 1)];
+          var mk = L.marker(ll, { icon: L.divIcon({ className: '', html: '<div class="vy-note"></div>', iconSize: [30, 30], iconAnchor: [15, 30] }), zIndexOffset: 400, keyboard: false }).addTo(map);
+          mk.getElement().firstChild.textContent = n.icon || '💬';
+          mk.bindTooltip(n.text, { className: 'vy-ntip', direction: 'right', offset: [12, -14], permanent: nCount <= 6 });
+          mk.bindPopup(function () { var d = document.createElement('div'); d.className = 'vy-pop'; var b = document.createElement('b'); b.textContent = (n.icon || '💬') + ' ' + n.text; d.appendChild(b); var sm = document.createElement('small'); sm.textContent = (i + 1) + ' · ' + (list[i].title || ''); d.appendChild(sm); return d; });
+        });
+      });
+
+      /* ▶ Přehrát cestu: značka projede všechny zastávky, u každé se na chvíli zastaví a ukáže fotky. */
+      var route = [];
+      legs.forEach(function (g, i) { g.forEach(function (p, k) { route.push({ ll: p.ll, i: i, k: k }); }); });
+      if (route.length > 1) {
+        var pb = document.createElement('button'); pb.type = 'button'; pb.className = 'vy-play'; pb.textContent = '▶ Přehrát cestu';
+        var playing = false, token = 0, car = null, reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var trail = null, reel = null, musicOn = null;
+        function clearReel() { if (reel) { reel.remove(); reel = null; } }
+        function showReel(ph) { clearReel(); if (!ph || !ph.length) return; reel = document.createElement('div'); reel.className = 'vy-reel';
+          ph.slice(0, 3).forEach(function (u) { var d = document.createElement('div'); d.style.backgroundImage = 'url("' + String(u).replace(/["'()\\]/g, '') + '")'; reel.appendChild(d); }); map.getContainer().appendChild(reel); }
+        function stopMusic() { if (musicOn && window.VyPlaylist) { try { VyPlaylist.playOne(musicOn.id, musicOn.t); } catch (e) {} } musicOn = null; }
+        function stopPlay() { clearReel(); stopMusic(); if (trail) { map.removeLayer(trail); trail = null; } playing = false; token++; pb.classList.remove('on'); pb.textContent = '▶ Přehrát cestu'; if (car) { map.removeLayer(car); car = null; } map.closePopup(); }
+        function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+        function tween(a, b, ms, my) { return new Promise(function (res) {
+          var t0 = performance.now();
+          (function f(now) { if (my !== token) return res(false);
+            var t = Math.min(1, (now - t0) / ms), e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+            car.setLatLng([a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e]); if (trail) trail.addLatLng(car.getLatLng()); if (!map.getBounds().pad(-0.25).contains(car.getLatLng())) map.panTo(car.getLatLng(), { animate: true, duration: 0.6, easeLinearity: 1 });
+            if (t < 1) requestAnimationFrame(f); else res(true); })(t0); }); }
+        pb.onclick = async function () {
+          if (playing) { stopPlay(); return; }
+          playing = true; var my = ++token; pb.classList.add('on'); pb.textContent = '⏸ Zastavit';
+          document.querySelectorAll('#vyLegend .vy-chip').forEach(function (c) { c.classList.remove('on'); });
+          car = L.marker(route[0].ll, { icon: L.divIcon({ className: '', html: '<div class="vy-car"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }), interactive: false, zIndexOffset: 900 }).addTo(map);
+          map.setView(route[0].ll, 8, { animate: false });
+          trail = L.polyline([route[0].ll], { color: '#ff7a45', weight: 4, opacity: .9 }).addTo(map);
+          var tr = list.filter(function (a) { return a.music && /^[\w-]{11}$/.test(a.music.id || ''); })[0];
+          if (tr && window.VyPlaylist) { try { VyPlaylist.playOne(tr.music.id, tr.music.title); musicOn = { id: tr.music.id, t: tr.music.title }; } catch (e) {} }
+          for (var n = 0; n < route.length; n++) {
+            if (my !== token) return;
+            if (n > 0) { map.closePopup(); clearReel(); var d = km(route[n - 1].ll, route[n].ll), ms = reduce ? 50 : Math.max(900, Math.min(3200, d * 14));
+              if (!(await tween(route[n - 1].ll, route[n].ll, ms, my))) return; }
+            var mk = stopMk[route[n].i + ':' + route[n].k]; if (mk) mk.openPopup();
+            if (trail) trail.addLatLng(route[n].ll);
+            try { if (window.PhotoStops) showReel(PhotoStops.photosForStop(list[route[n].i], route[n].k, 3)); } catch (e) {}
+            await sleep(reduce ? 500 : 2400); if (my !== token) return;
+          }
+          stopPlay(); fit();
+        };
+        map.on('dragstart', function () { if (playing) stopPlay(); });
+        lg.insertBefore(pb, lg.firstChild);
+      }
+      var all_ = document.createElement('button'); all_.type = 'button'; all_.className = 'vy-chip vy-all'; all_.textContent = '⤢ Celá cesta'; all_.onclick = function () { fit(); document.querySelectorAll('#vyLegend .vy-chip').forEach(function (c) { c.classList.remove('on'); }); }; lg.appendChild(all_);
+      var n = legs.filter(function (g) { return g.length; }).length;
+      document.getElementById('vyMapNote').textContent = n + ' ' + (n === 1 ? 'zastávka' : n < 5 ? 'zastávky' : 'zastávek') + (total > 1 ? ' • přibližně ' + Math.round(total) + ' km celkem' : '') + ' • čísla na mapě odpovídají dílům pod ní';
+    }
+    var arts = [];
+    try { var r = await fetch('/api/articles/list'); arts = r.ok ? await r.json() : []; } catch (e) {}
+    arts = (Array.isArray(arts) ? arts : []).filter(function (a) { return a && a.published !== false && !a.unlisted && String(a.subsectionId || '') === sub && (!sec || String(a.sectionId || '') === sec); })
+      .sort(function (a, b) { return (ts(a) - ts(b)) || ((a.created || 0) - (b.created || 0)); });
+    if (!sub || !arts.length) { tl.innerHTML = '<div class="empty">Tenhle výlet jsem nenašel.</div>'; return; }
+    var name = 'Výlet';
+    try { var rs = await fetch('/api/subsections/by-section?sectionId=' + encodeURIComponent(sec || arts[0].sectionId || '')); var subs = rs.ok ? await rs.json() : [];
+      var s = (Array.isArray(subs) ? subs : []).filter(function (x) { return String(x.id) === String(sub); })[0]; if (s && s.name) name = s.name;
+      if (s && s.description) { var de = document.getElementById('vyDesc'); de.textContent = s.description; de.hidden = false; }
+      if (s && Array.isArray(s.music) && s.music.length) {
+        var mb = document.createElement('div'); mb.className = 'vy-music'; var mh = document.createElement('h3'); mh.textContent = '🎵 Hudba z cesty'; mb.appendChild(mh);
+        var ul = document.createElement('ul');
+        s.music.forEach(function (m) { if (!m || !m.t) return; var li = document.createElement('li');
+          if (m.u && /^https:\/\//.test(m.u)) { var a = document.createElement('a'); a.href = m.u; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = m.t; li.appendChild(a); } else li.textContent = m.t; ul.appendChild(li); });
+        mb.appendChild(ul); document.getElementById('vyDesc').insertAdjacentElement('afterend', mb);
+        window.VyPlaylist && VyPlaylist.init(s.music, mb);
+      }
+      if (s && s.coverUrl) { var cv = document.getElementById('vyCover'); cv.src = s.coverUrl; cv.hidden = false; cv.onerror = function () { cv.hidden = true; }; } } catch (e) {}
+    document.getElementById('vyTitle').textContent = name;
+    document.title = name + ' — Moje diagnóza, můj vesmír';
+    var places = {}; arts.forEach(function (a) { if (a.place) places[a.place] = 1; });
+    var np = Object.keys(places).length;
+    var d1 = fmt(arts[0].date || arts[0].created), d2 = fmt(arts[arts.length - 1].date || arts[arts.length - 1].created);
+    document.getElementById('vySub').textContent = arts.length + ' ' + (arts.length === 1 ? 'díl' : (arts.length < 5 ? 'díly' : 'dílů')) + (np ? ' • ' + np + ' ' + (np === 1 ? 'místo' : (np < 5 ? 'místa' : 'míst')) : '') + (d1 ? ' • ' + d1 + (d2 && d2 !== d1 ? ' – ' + d2 : '') : '');
+    tl.textContent = '';
+    /* 🧾 Souhrn výletu: čísla + všechny tvoje poznámky v pořadí cesty + tlačítko „Číst vcelku“. */
+    (function () {
+      var lg = legsOf(arts), kmT = 0, prevP = null, nPts = 0;
+      lg.forEach(function (g) { g.forEach(function (p) { if (prevP) kmT += km(prevP, p.ll); prevP = p.ll; nPts++; }); });
+      var t1 = ts(arts[0]), t2 = ts(arts[arts.length - 1]), days = (t1 && t2) ? Math.round((t2 - t1) / 864e5) + 1 : 0;
+      var sum = document.createElement('section'); sum.className = 'vy-sum'; sum.id = 'vySum';
+      var h = document.createElement('h2'); h.textContent = '🧾 Souhrn cesty'; sum.appendChild(h);
+      var fs = document.createElement('div'); fs.className = 'vy-facts';
+      [arts.length + ' ' + (arts.length === 1 ? 'díl' : arts.length < 5 ? 'díly' : 'dílů'), kmT > 1 ? '🛣️ ' + Math.round(kmT) + ' km' : '', days > 0 ? '🗓️ ' + days + ' ' + (days === 1 ? 'den' : days < 5 ? 'dny' : 'dní') : '', nPts ? '📍 ' + nPts + ' ' + (nPts === 1 ? 'zastávka' : nPts < 5 ? 'zastávky' : 'zastávek') : ''].filter(Boolean).forEach(function (t) { var sp = document.createElement('span'); sp.textContent = t; fs.appendChild(sp); });
+      sum.appendChild(fs);
+      var ol = document.createElement('ol');
+      arts.forEach(function (a, i) {
+        var items = [];
+        if (Array.isArray(a.stops) && a.stops.length >= 2) a.stops.forEach(function (p) { if (p && p.note) items.push([p.place || '', p.note]); }); else if (a.placeNote) items.push([a.place || '', a.placeNote]);
+        (Array.isArray(a.mapNotes) ? a.mapNotes : []).forEach(function (n) { if (n && n.text) items.push(['', (n.icon || '💬') + ' ' + n.text]); });
+        items.forEach(function (it) { var li = document.createElement('li'); var b = document.createElement('b'); b.textContent = (i + 1) + '. ' + (it[0] ? it[0] + ': ' : ''); li.appendChild(b); li.appendChild(document.createTextNode('💬 ' + it[1].replace(/^💬 /, ''))); ol.appendChild(li); });
+      });
+      if (ol.childNodes.length) { var h3 = document.createElement('div'); h3.style.cssText = 'font:600 13px "Space Grotesk",sans-serif;color:var(--mist);margin:0 0 6px'; h3.textContent = 'Z cesty:'; sum.appendChild(h3); sum.appendChild(ol); }
+      if (arts.length > 1) { var rb = document.createElement('button'); rb.type = 'button'; rb.className = 'vy-readbtn'; rb.id = 'vyReadBtn'; rb.textContent = '📖 Číst celý výlet po sobě'; rb.onclick = function () { toggleRead(true); }; sum.appendChild(rb); }
+      tl.parentNode.insertBefore(sum, tl);
+    })();
+    /* 📖 Čtení celého výletu: díly pod sebou, mapa nahoře ukazuje, kde zrovna jsi. */
+    var readOn = false, io = null;
+    async function toggleRead(on) {
+      readOn = on; document.documentElement.classList.toggle('reading', on);
+      var host = document.getElementById('vyRead'), btn = document.getElementById('vyReadBtn');
+      if (!on) { if (host) host.remove(); tl.hidden = false; document.getElementById('vySum').hidden = false; if (io) io.disconnect(); try { history.replaceState(null, '', location.pathname + location.search.replace(/[?&]read=1/, '')); } catch (e) {} window.scrollTo({ top: 0 }); return; }
+      tl.hidden = true; document.getElementById('vySum').hidden = true;
+      host = document.createElement('div'); host.id = 'vyRead';
+      var top = document.createElement('div'); top.style.cssText = 'max-width:720px;margin:0 auto 18px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap';
+      var back = document.createElement('button'); back.type = 'button'; back.className = 'vy-readbtn'; back.style.marginTop = '0'; back.textContent = '← Zpět na přehled výletu'; back.onclick = function () { toggleRead(false); }; top.appendChild(back); host.appendChild(top);
+      tl.parentNode.insertBefore(host, tl);
+      for (var i = 0; i < arts.length; i++) {
+        var a = arts[i], full = a;
+        if (!a.content) { try { var r = await fetch('/api/articles/get?id=' + encodeURIComponent(a.id)); if (r.ok) full = await r.json(); } catch (e) {} }
+        var part = document.createElement('article'); part.className = 'rd-part'; part.id = 'rd-' + i; part.setAttribute('data-i', i);
+        var h = document.createElement('h2'); h.textContent = (i + 1) + '. ' + (a.title || 'Bez názvu'); part.appendChild(h);
+        var m = document.createElement('div'); m.className = 'rd-meta'; m.textContent = [fmt(a.date || a.created), a.place ? '📍 ' + a.place : ''].filter(Boolean).join(' • '); part.appendChild(m);
+        var bd = document.createElement('div'); bd.className = 'rd-body'; bd.innerHTML = full.content || ''; part.appendChild(bd);
+        var ln = document.createElement('a'); ln.href = '/article?id=' + encodeURIComponent(a.id); ln.textContent = 'Otevřít tenhle díl samostatně →'; ln.style.cssText = 'display:inline-block;margin-top:14px;color:var(--ember);font-weight:600;text-decoration:none'; if (EMBED) ln.target = '_top'; part.appendChild(ln);
+        host.appendChild(part);
+        if (i < arts.length - 1) { var sp = document.createElement('div'); sp.className = 'rd-sep'; sp.textContent = '✦ ✦ ✦'; host.appendChild(sp); }
+      }
+      if (io) io.disconnect();
+      io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting && window.__vyFocus) window.__vyFocus(+e.target.getAttribute('data-i')); }); }, { rootMargin: '-38% 0px -55% 0px' });
+      host.querySelectorAll('.rd-part').forEach(function (x) { io.observe(x); });
+      if (window.__vyFocus) window.__vyFocus(0);
+      window.scrollTo({ top: 0 });
+      try { history.replaceState(null, '', location.pathname + location.search + (location.search ? '&' : '?') + 'read=1'); } catch (e) {}
+    }
+    arts.forEach(function (a, i) {
+      var it = document.createElement('div'); it.className = 'tl-item';
+      var dot = document.createElement('div'); dot.className = 'tl-dot'; dot.textContent = i + 1;
+      var c = document.createElement('a'); c.className = 'tl-card'; c.href = '/article?id=' + encodeURIComponent(a.id);
+      if (a.coverUrl) { var im = document.createElement('img'); im.src = a.coverUrl; im.alt = ''; im.loading = i < 2 ? 'eager' : 'lazy'; im.decoding = 'async'; c.appendChild(im); }
+      var b = document.createElement('div'); b.className = 'tl-body';
+      var m = document.createElement('div'); m.className = 'tl-meta'; m.textContent = [fmt(a.date || a.created), a.place ? '📍 ' + a.place : ''].filter(Boolean).join(' • ');
+      var h = document.createElement('div'); h.className = 'tl-title'; h.textContent = a.title || 'Bez názvu';
+      b.appendChild(m); b.appendChild(h);
+      var snotes = []; if (Array.isArray(a.stops) && a.stops.length >= 2) a.stops.forEach(function (p) { if (p && p.note) snotes.push((p.place ? p.place + ': ' : '') + p.note); }); else if (a.placeNote) snotes.push(a.placeNote);
+      if (snotes.length) { var sw = document.createElement('div'); sw.className = 'vy-notes'; snotes.forEach(function (t) { var sp = document.createElement('span'); sp.textContent = '💬 ' + t; sw.appendChild(sp); }); b.appendChild(sw); }
+      if (Array.isArray(a.mapNotes) && a.mapNotes.length) { var nw = document.createElement('div'); nw.className = 'vy-notes';
+        a.mapNotes.forEach(function (n) { if (!n || !n.text) return; var sp = document.createElement('span'); sp.textContent = (n.icon || '💬') + ' ' + n.text; nw.appendChild(sp); });
+        if (nw.childNodes.length) b.appendChild(nw); }
+      var ex = plain(a); if (ex) { var p = document.createElement('p'); p.className = 'tl-ex'; p.textContent = ex; b.appendChild(p); }
+      if (a.takeaway && String(a.takeaway).trim()) { var t = document.createElement('div'); t.className = 'tl-take'; var sm = document.createElement('small'); sm.textContent = '💭 Co se mnou ta cesta udělala'; t.appendChild(sm); t.appendChild(document.createTextNode(String(a.takeaway).trim())); b.appendChild(t); }
+      var cta = document.createElement('span'); cta.className = 'tl-cta'; cta.textContent = 'Číst díl →'; b.appendChild(cta);
+      c.appendChild(b); it.id = 'vy-' + i; it.appendChild(dot); it.appendChild(c); tl.appendChild(it);
+    });
+    try { drawMap(arts); } catch (e) { /* mapa je bonus — karty fungují i bez ní */ }
+    if (/[?&]read=1/.test(location.search) && arts.length > 1) toggleRead(true);
+    if (EMBED) document.querySelectorAll('a.tl-card').forEach(function (x) { x.target = '_top'; });
+  });
+  </script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <title>Dopisy budoucímu já — Moje diagnóza, můj vesmír</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="manifest" href="/manifest.json">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#08080f">
+  <link rel="icon" href="/favicon-32.png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="description" content="Dopisy, které jsem si napsal a které se odemknou až za čas.">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/shared.css?v=20261226">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    .nav-bar { position: relative; z-index: 10; display: flex; align-items: center; justify-content: space-between; padding: 20px 40px; }
+    .back-btn {
+      display: inline-flex; align-items: center; gap: 8px; background: var(--panel-solid);
+      border: 1px solid rgba(255,122,69,0.35); color: var(--parchment); padding: 10px 22px;
+      border-radius: 30px; font-size: 14px; font-weight: 600; text-decoration: none; transition: all .3s;
+    }
+    .back-btn:hover { border-color: var(--ember); background: rgba(255,122,69,0.18); }
+    .nav-title { font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 700; color: var(--ember); text-decoration: none; }
+    .page-header { position: relative; z-index: 10; text-align: center; padding: 0 20px 18px; }
+    .page-title { font-family: 'Space Grotesk', sans-serif; font-size: clamp(24px, 4vw, 38px); font-weight: 700; color: var(--parchment); }
+    .page-subtitle { color: var(--mist); font-size: 14.5px; margin-top: 8px; font-weight: 300; }
+    .wrap { position: relative; z-index: 10; max-width: 960px; margin: 0 auto; padding: 0 20px 60px; }
+
+    .block { background: var(--panel-solid); border: 1px solid var(--panel-border); border-radius: 16px; padding: 18px 20px; margin-bottom: 20px; }
+    .block h2 { font: 700 18px 'Space Grotesk', sans-serif; color: var(--parchment); margin-bottom: 4px; }
+    .block .hint { font-size: 13px; color: var(--mist); margin-bottom: 12px; }
+    .mform { display: grid; gap: 12px; }
+    .mform label { font-size: 13px; color: var(--mist); display: grid; gap: 4px; }
+    .mform input, .mform textarea { width: 100%; font: inherit; font-size: 15px; padding: 10px 12px; border-radius: 10px; color: var(--parchment); background: rgba(255,255,255,.05); border: 1px solid var(--panel-border); }
+    .mform textarea { min-height: 160px; resize: vertical; }
+    .mform button { justify-self: start; font: 600 15px 'Space Grotesk', sans-serif; padding: 11px 24px; border-radius: 26px; cursor: pointer; color: #08080f; background: var(--ember); border: 0; }
+    .mform button:disabled { opacity: .6; cursor: default; }
+    .hp { position: absolute !important; left: -9999px !important; width: 1px; height: 1px; overflow: hidden; }
+    .msg-ok { color: var(--nova); } .msg-err { color: #ff8a8a; }
+    .tabs { display: flex; gap: 8px; margin: 10px 0 14px; flex-wrap: wrap; }
+    .tab { font: 600 14px 'Space Grotesk', sans-serif; color: var(--parchment); background: transparent; border: 1px solid var(--panel-border); border-radius: 20px; padding: 7px 16px; cursor: pointer; }
+    .tab[aria-pressed="true"] { background: var(--ember); border-color: var(--ember); color: #08080f; }
+    ol.top { list-style: none; display: grid; gap: 8px; counter-reset: n; }
+    ol.top li { counter-increment: n; display: flex; gap: 12px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--panel-border); }
+    ol.top li:first-child { border-top: 0; }
+    ol.top li::before { content: counter(n); font: 700 18px 'Space Grotesk', sans-serif; color: var(--ember); min-width: 26px; }
+    ol.top a { color: var(--parchment); font-weight: 600; text-decoration: none; }
+    ol.top a:hover { color: var(--ember); }
+    ol.top .m { margin-left: auto; font-size: 13px; color: var(--mist); white-space: nowrap; }
+    .empty { color: var(--mist); font-size: 14px; }
+    @media (max-width: 640px) { .nav-bar { padding: 14px 16px; } .wrap { padding: 0 14px 50px; } }
+  
+    .env { display:flex; gap:14px; align-items:center; }
+    .env .ic { font-size:34px; filter:grayscale(.2); }
+    .env b { font:700 16px 'Space Grotesk',sans-serif; color:var(--parchment); display:block; }
+    .env small { color:var(--mist); font-size:13px; }
+    .letter { white-space:pre-wrap; line-height:1.7; font-size:15.5px; color:var(--parchment); margin-top:12px; }
+    .letter-meta { font-size:12.5px; color:var(--mist); }
+    .sealed { border-style:dashed; opacity:.9; }
+
+  </style>
+<script src="/theme.js?v=2"></script>
+  <script src="/error-report.js?v=3"></script>
+</head>
+<body>
+  <a href="#msgMain" class="skip-link">Přeskočit na obsah</a>
+  <div class="bg"></div>
+  <div class="stars" id="stars"></div>
+  <div class="nav-bar">
+    <a href="/" class="back-btn">← Zpět na vesmír</a>
+    <a href="/" class="nav-title">Moje diagnóza, můj vesmír</a>
+  </div>
+  <div class="page-header">
+    <h1 class="page-title">📮 Dopisy budoucímu já</h1>
+    <p class="page-subtitle">Napsal jsem si je teď. Otevřou se, až přijde jejich čas.</p>
+  </div>
+  <main class="wrap" id="msgMain" tabindex="-1">
+    <div id="lList"><div class="block"><p class="empty">Načítám…</p></div></div>
+  </main>
+  <script src="/shared.js?v=20261223"></script>
+  <script>
+  function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+  function csDate(s){try{var d=new Date(s.length<=10?s+'T12:00:00':s);return d.getDate()+'. '+(d.getMonth()+1)+'. '+d.getFullYear();}catch(e){return s}}
+  document.addEventListener('DOMContentLoaded', function () {
+    if (typeof initStarfield === 'function') initStarfield(120);
+
+    fetch('/api/letters/list').then(function(r){return r.ok?r.json():[]}).then(function(a){
+      var box=document.getElementById('lList'); box.textContent='';
+      if(!Array.isArray(a)||!a.length){box.innerHTML='<div class="block"><p class="empty">Zatím tu nejsou žádné dopisy. Jednou tu nějaký bude čekat.</p></div>';return;}
+      var open=a.filter(function(x){return x.open}).sort(function(x,y){return String(y.unlockAt).localeCompare(String(x.unlockAt))});
+      var locked=a.filter(function(x){return !x.open});
+      var h='';
+      open.forEach(function(l){h+='<div class="block"><h2>📬 '+esc(l.title||'Dopis')+'</h2><div class="letter-meta">Napsáno '+esc(csDate(l.written))+' · odemčeno '+esc(csDate(l.unlockAt))+'</div><div class="letter">'+esc(l.text)+'</div></div>';});
+      locked.forEach(function(l){var days=Math.max(1,Math.ceil((Date.parse(l.unlockAt+'T00:00:00Z')-Date.now())/86400000));
+        h+='<div class="block sealed"><div class="env"><span class="ic">✉️</span><div><b>Zapečetěný dopis</b><small>Napsáno '+esc(csDate(l.written))+' · odemkne se '+esc(csDate(l.unlockAt))+' (za '+days+' '+(days===1?'den':days<5?'dny':'dní')+')</small></div></div></div>';});
+      box.innerHTML=h;
+    }).catch(function(){document.getElementById('lList').innerHTML='<div class="block"><p class="empty">Dopisy se nepodařilo načíst.</p></div>';});
+
+  });
+  </script>
+</body>
+</html>

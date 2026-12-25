@@ -1,0 +1,44 @@
+{
+  "name": "Zajda — Tvořit web offline",
+  "short_name": "Tvořit",
+  "id": "/admin/offline",
+  "start_url": "/admin/offline.html",
+  "scope": "/admin/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0b1a",
+  "theme_color": "#0b0b1a",
+  "lang": "cs",
+  "icons": [
+    {
+      "src": "/icon-offline-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-offline-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-offline-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "⚡ Rychlá poznámka",
+      "short_name": "Poznámka",
+      "url": "/admin/offline.html#quick=note"
+    },
+    {
+      "name": "📷 Vyfotit do galerie",
+      "short_name": "Vyfotit",
+      "url": "/admin/offline.html#quick=photo"
+    }
+  ]
+}

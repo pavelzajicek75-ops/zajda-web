@@ -1,65 +1,40 @@
+// POST /api/timeline/create
+// Stejný vzor jako /api/articles/create.js — ukládá do stejného KV
+// úložiště (env.ARTICLES), jen s prefixem "timeline:" místo "article:",
+// ať nejsou milníky a články ve stejném seznamu smíchané.
 import { requireAdmin, json } from '../_auth-utils.js';
-import { normTags } from './_tags.js';
-import { purgeEdge } from '../_edge-cache.js';
-import { newShareToken } from './_publish.js';
+import { invalidateIndex } from '../_kv-index.js';
+import { cleanMusic } from '../_music.js';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
   if (!(await requireAdmin(request, env))) return json({ error: 'Unauthorized' }, 401);
   const body = await request.json();
   const id = crypto.randomUUID();
+  const photos = Array.isArray(body.photos) ? body.photos.filter(Boolean).slice(0, 3) : [];
 
-  // ★ ZMĚNA: přidána volitelná pole lat/lng (souřadnice místa) vedle
-  // stávajícího textového "place". Obě jsou nepovinná — pokud je
-  // frontend/editor nepošle, zůstanou null a článek se na mapě
-  // jednoduše neobjeví (mapa bude filtrovat jen články, co lat/lng mají).
-  // Explicitní Number(...) + kontrola isFinite, ať se do KV nikdy
-  // neuloží nesmyslná hodnota (např. prázdný string nebo text omylem
-  // poslaný z formuláře).
-  const lat = Number(body.lat);
-  const lng = Number(body.lng);
+  // ★ NOVÉ: "order" — číslo určující pořadí. Výchozí hodnota = datum
+  // milníku převedené na čas (takže bez ručního zásahu vyjde pořadí
+  // stejné jako řazení podle data). V adminu jde pořadí přetáhnout
+  // myší/prstem mimo chronologii — to přepíše "order" u VŠECH milníků
+  // na nové hodnoty (viz timeline-admin.js).
+  const dateMs = body.date ? Date.parse(body.date) : NaN;
+  const order = Number.isFinite(dateMs) ? dateMs : Date.now();
 
-  // ★ ZMĚNA: volitelná "cesta" — víc zastávek v jednom článku (např.
-  // "dnes jsme projeli Vídeň → Bratislavu → Budapešť"). Když má článek
-  // 2+ platných zastávek, mapa ho kreslí jako úsek/čáru místo jednoho
-  // bodu. Každá zastávka se čistí zvlášť, ať jeden špatný záznam
-  // nezahodí celé pole.
-  const stops = Array.isArray(body.stops)
-    ? body.stops
-        .map(s => ({
-          place: (s && s.place) || '',
-          lat: Number(s && s.lat),
-          lng: Number(s && s.lng)
-        }))
-        .filter(s => Number.isFinite(s.lat) && Number.isFinite(s.lng))
-    : [];
-
-  const article = {
+  const milestone = {
     id,
-    title: body.title || '',
-    content: body.content || '',
-    sectionId: body.sectionId || '',
-    subsectionId: body.subsectionId || '',
     date: body.date || '',
-    place: body.place || '',
-    lat: Number.isFinite(lat) ? lat : null,
-    lng: Number.isFinite(lng) ? lng : null,
-    stops: stops.length >= 2 ? stops : [],
-    // 📷 zastávka, kam patří fotky z výletu (index v poli stops); jinak se odhadne
-    photoStop: (stops.length >= 2 && Number.isInteger(body.photoStop) && body.photoStop >= 0 && body.photoStop < stops.length) ? body.photoStop : null,
-    tags: normTags(body.tags),
-    excerpt: body.excerpt || '',
-    coverUrl: body.coverUrl || '',
-    slug: body.slug || '',
-    // koncept = published:false; s publishAt se po daném čase zveřejní sám
-    published: body.published !== false,
-    publishAt: body.published === false && body.publishAt ? String(body.publishAt) : '',
-    // soukromý článek: mimo veřejný výpis, otevře se jen odkazem s tokenem
-    unlisted: body.unlisted === true,
-    shareToken: body.unlisted === true ? newShareToken() : '',
+    title: body.title || '',
+    text: body.text || '',
+    photos,
+    order,
+    // ★ NOVÉ: nepovinné propojení s článkem — na webu se pak u milníku
+    // objeví odkaz "O týhle cestě víc píšu tady →".
+    linkedArticleId: body.linkedArticleId || null,
+    music: cleanMusic(body.music),
     created: Date.now()
   };
-  await env.ARTICLES.put(`article:${id}`, JSON.stringify(article));
-  await purgeEdge(request, ['/api/articles/list']);
-  return Response.json(article);
+  await env.ARTICLES.put(`timeline:${id}`, JSON.stringify(milestone));
+  await invalidateIndex(env.ARTICLES, 'timeline:');
+  return Response.json(milestone);
 }
