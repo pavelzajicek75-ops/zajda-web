@@ -31,7 +31,7 @@
    Při každé výraznější změně webu zvyš SW_VERSION o kousek níž — vynutí
    to smazání staré cache a čerstvé stažení všeho. */
 
-const SW_VERSION = 'v150';
+const SW_VERSION = 'v152';
 const SHELL_CACHE = 'zajda-shell-' + SW_VERSION;
 const RUNTIME_CACHE = 'zajda-runtime-' + SW_VERSION;
 // Články uložené čtenářem „na offline“ (offline-save.js). Jméno je bez verze,
@@ -46,7 +46,11 @@ const SHARE_CACHE = 'zajda-share-inbox';
 // dole) — jinak zůstanou tyhle přesné URL v cache navždy (cache-first).
 const ASSET_VERSION = '20261035';
 
+const OFFLINE_EDITOR_SHARED = ['/admin/style.css', '/admin/photo-retouch-admin.js', '/admin/mobile-photo-editor.js'];
 const SHELL_URLS = [
+  // Aplikace „Tvořit offline“ — musí být v cache vždy (otevírá se v cizině bez dat), proto se stahuje už při instalaci SW.
+  '/admin/offline.html', '/admin/offline.webmanifest', '/admin/offline-editor.html', '/admin/offline-photo-editor.js', '/icon-offline-192.png', '/icon-offline-512.png',
+  '/vendor/leaflet/leaflet.js', '/vendor/leaflet/leaflet.css',
   '/',
   '/manifest.json',
   '/fonts.css?v=' + ASSET_VERSION,
@@ -65,6 +69,11 @@ self.addEventListener('install', function (event) {
     caches.open(SHELL_CACHE)
       .then(function (cache) {
         // Jeden dočasně nedostupný soubor ať nezhatí instalaci celého SW.
+        // Soubory editoru fotek sdílené s administrací se pro offline editor ukládají pod zvláštním klíčem (?offline-editor),
+        // aby cache-first pro offline aplikaci nezablokoval aktualizace v samotné administraci.
+        OFFLINE_EDITOR_SHARED.forEach(function (u) {
+          fetch(u, { cache: 'reload' }).then(function (r) { if (r && r.ok) cache.put(u + '?offline-editor', r); }).catch(function () {});
+        });
         return Promise.all(
           SHELL_URLS.map(function (url) {
             return cache.add(url).catch(function (e) {
@@ -125,6 +134,33 @@ self.addEventListener('fetch', function (event) {
   const sameOrigin = url.origin === self.location.origin;
   if (!sameOrigin && !isImageRequest(request, url)) return;
 
+  // Tvořit offline: cache napřed (žádné stahování 140 kB při každém otevření přes mobilní data).
+  // Novou verzi si aplikace stáhne sama jen na Wi‑Fi nebo na klepnutí na „Aktualizovat“ (adresa s ?fresh=1).
+  if (sameOrigin && (url.pathname === '/admin/offline.html' || url.pathname === '/admin/offline.webmanifest' || url.pathname === '/admin/offline-editor.html' || url.pathname === '/admin/offline-photo-editor.js')) {
+    event.respondWith((async function () {
+      const cache = await caches.open(SHELL_CACHE), key = url.origin + url.pathname;
+      if (url.searchParams.has('fresh')) {
+        const fresh = await fetch(key, { cache: 'reload' });
+        if (isCacheable(fresh)) await cache.put(key, fresh.clone());
+        return fresh;
+      }
+      const hit = await cache.match(key);
+      if (hit) return hit;
+      const net = await fetch(key); if (isCacheable(net)) cache.put(key, net.clone());
+      return net;
+    })());
+    return;
+  }
+  // Sdílené soubory (styly, rozmazání oblasti, mobilní ovládání editoru) — jen pro iframe offline editoru
+  if (sameOrigin && OFFLINE_EDITOR_SHARED.indexOf(url.pathname) >= 0 && /\/admin\/offline-editor\.html/.test(event.request.referrer || '')) {
+    event.respondWith((async function () {
+      const cache = await caches.open(SHELL_CACHE), key = url.origin + url.pathname + '?offline-editor';
+      const hit = await cache.match(key); if (hit) return hit;
+      const net = await fetch(event.request); if (isCacheable(net)) cache.put(key, net.clone());
+      return net;
+    })());
+    return;
+  }
   // Rychlý zápis se musí otevřít i bez signálu (v terénu): síť napřed, záloha z cache.
   if (sameOrigin && (url.pathname === '/admin/rychly-zapis.html' || url.pathname === '/admin/cestopis.html' || url.pathname === '/admin/sber.html' || url.pathname === '/admin/offline.html' || url.pathname === '/admin/offline.webmanifest' || url.pathname === '/admin/sber.webmanifest' || url.pathname === '/admin/zapis.webmanifest')) {
     event.respondWith(networkFirst(request, SHELL_CACHE));

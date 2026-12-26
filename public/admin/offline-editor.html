@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>Editor fotek (offline)</title>
+<link rel="stylesheet" href="style.css?v=20261226">
+<style>html,body{margin:0;height:100%;background:#0b1020;overflow:hidden}[data-a="zoom"]{display:none!important}#ofToast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1a2338;color:#fff;padding:10px 16px;border-radius:12px;z-index:100010;font:14px system-ui;display:none;max-width:90vw;text-align:center}</style>
+</head>
+<body>
+<!-- Stejný editor fotek jako v administraci (Galerie → ✏️). Kopie značek z index.html a kód z dashboard-editor.js (viz offline-photo-editor.js).
+     Běží v iframe uvnitř aplikace „Tvořit offline“, takže nic nenarušuje její vlastní styly ani skripty. -->
+<div id="editorModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Editor fotografie">
+  <div class="editor-box">
+    <div class="editor-body">
+
+      <div class="editor-sidebar">
+
+        <details class="editor-panel" open>
+          <summary>🎨 Předvolby</summary>
+          <div class="editor-panel-body">
+            <div id="presetSwatches" class="preset-swatches"></div>
+            <div class="tool-row filter-row">
+              <label>Síla stylu <span id="presetIntensityVal">100%</span></label>
+              <input type="range" id="presetIntensitySlider" min="0" max="150" value="100" oninput="setPresetIntensity(this.value)">
+            </div>
+          </div>
+        </details>
+
+        <details class="editor-panel">
+          <summary>✂️ Ořez</summary>
+          <div class="editor-panel-body">
+            <div class="tool-row crop-mode-row">
+              <button class="btn btn-sm btn-blue" onclick="setCrop('free')">Volný</button>
+              <button class="btn btn-sm" onclick="setCrop('1:1')">1:1</button>
+              <button class="btn btn-sm" onclick="setCrop('4:3')">4:3</button>
+              <button class="btn btn-sm" onclick="setCrop('3:4')">3:4</button>
+              <button class="btn btn-sm" onclick="setCrop('16:9')">16:9</button>
+            </div>
+            <div class="tool-row">
+              <button class="btn btn-sm" onclick="applyCrop()">✂️ Použít ořez</button>
+            </div>
+            <p style="font-size:11px;color:var(--text-faint);margin:0">Pro ořez musí být rotace i narovnání horizontu na 0°.</p>
+          </div>
+        </details>
+
+        <details class="editor-panel">
+          <summary>🔄 Transformace</summary>
+          <div class="editor-panel-body">
+            <div class="tool-row">
+              <button class="btn btn-sm" onclick="rotateEditor(-90)">⟲ 90°</button>
+              <button class="btn btn-sm" onclick="rotateEditor(90)">⟳ 90°</button>
+            </div>
+            <div class="tool-row filter-row">
+              <label>🌅 Narovnat horizont <span id="fval-straighten">0°</span></label>
+              <input type="range" id="fslider-straighten" min="-45" max="45" step="0.5" value="0" oninput="setStraighten(this.value)">
+            </div>
+            <div class="tool-row">
+              <label style="width:100%;display:flex;align-items:center;gap:0.4rem;cursor:pointer;font-family:var(--font-mono)">
+                <input type="checkbox" id="gridToggle" onchange="toggleStraightenGrid(this.checked)"> Vodicí mřížka
+              </label>
+            </div>
+            <div class="tool-row filter-row">
+              <label>Zoom</label>
+              <input type="range" id="zoomSlider" min="0.1" max="4" step="0.01" value="1" oninput="editorSetZoom(this.value)">
+            </div>
+          </div>
+        </details>
+
+        <details class="editor-panel" open>
+          <summary>✨ Automaticky</summary>
+          <div class="editor-panel-body">
+            <p style="font-size:11px;color:var(--text-faint);margin:0 0 0.2rem">Skutečná analýza fotky (histogram, ostrost, horizont) — ne pevný filtr. Rozděleno podle celků; každý jde vrátit „↶ Zpět“.</p>
+            <style>.auto-h{font-size:11px;font-weight:700;color:var(--text-muted);margin:.55rem 0 .25rem}.auto-h small{font-weight:400;color:var(--text-faint)}</style>
+            <div class="auto-h">🖼️ Tvar fotky <small>— zvlášť, vždy jen návrh</small></div>
+            <div class="auto-grid">
+              <button class="btn btn-sm" onclick="autoStraighten()" title="Najde vodorovnou linii a navrhne narovnání (při nejisté nebo velké změně se zeptá)">📐 Horizont</button>
+              <button class="btn btn-sm" onclick="undoStraighten()" title="Vrátí automatické narovnání horizontu">↶ Horizont</button>
+              <button class="btn btn-sm" onclick="autoCropSuggest()" title="Navrhne ořezový rámeček kolem nejzajímavější části fotky">✂️ Ořez</button>
+            </div>
+            <div class="auto-h">💡 Světlo</div>
+            <div class="auto-grid">
+              <button class="btn btn-sm" onclick="autoExposure()" title="Posune jas ke střední šedé">☀️ Expozice</button>
+              <button class="btn btn-sm" onclick="autoContrast()" title="Natáhne histogram (auto levels)">🌗 Kontrast</button>
+              <button class="btn btn-sm" onclick="autoShadows()" title="Projasní tmavá místa podle toho, kolik jich ve fotce je">🌑 Stíny</button>
+              <button class="btn btn-sm" onclick="autoHighlights()" title="Zklidní přepálená světlá místa (obloha, okna)">🌤️ Světla</button>
+              <button class="btn btn-sm btn-blue" style="grid-column:span 2" onclick="autoLight()" title="Expozice + kontrast + stíny + světla jako jeden krok">💡 Celé světlo</button>
+            </div>
+            <div class="auto-h">🎨 Barvy</div>
+            <div class="auto-grid">
+              <button class="btn btn-sm" onclick="autoWhiteBalance()" title="Vyvážení bílé: dorovná červený a modrý nádech">⚪ Bílá</button>
+              <button class="btn btn-sm" onclick="autoColor()" title="Oživí vybledlé barvy, odolné vůči přesycení">🎨 Sytost</button>
+              <button class="btn btn-sm btn-blue" onclick="autoColors()" title="Bílá + sytost jako jeden krok">🎨 Celé</button>
+            </div>
+            <div class="auto-h">🔍 Detail</div>
+            <div class="auto-grid">
+              <button class="btn btn-sm" onclick="autoDenoise()" title="Podle odhadu šumu (noční fotky)">🔇 Šum</button>
+              <button class="btn btn-sm" onclick="autoSharpen()" title="Podle míry rozostření fotky">🔍 Doostření</button>
+              <button class="btn btn-sm btn-blue" onclick="autoDetail()" title="Šum + doostření jako jeden krok">🔍 Celé</button>
+            </div>
+            <div class="auto-h">Ostatní</div>
+            <div class="auto-grid">
+              <button class="btn btn-sm" onclick="autoLowLight()" title="Fotka z šera: jas, stíny, barvy a šum najednou">🌙 Šero</button>
+              <button class="btn btn-sm" onclick="autoResetAll()" title="Vynuluje všechny úpravy světla a barev">↺ Vynulovat</button>
+              <button class="btn btn-sm" onclick="undoFilterChange()" title="Vrátí poslední úpravu">↶ Zpět</button>
+            </div>
+            <div class="tool-row">
+              <button class="btn btn-sm btn-blue" style="width:100%;justify-content:center" onclick="autoEnhanceAll()" title="Světlo + barvy + detail. Horizont a ořez se nedělají.">✨ Světlo + barvy + detail</button>
+            </div>
+          </div>
+        </details>
+
+        <details class="editor-panel" open>
+          <summary>☀️ Světlo</summary>
+          <div class="editor-panel-body">
+            <div class="tool-row filter-row">
+              <label>Expozice <span id="fval-exposure">0</span></label>
+              <input type="range" id="fslider-exposure" min="-100" max="100" value="0" oninput="setFilter('exposure', this.value)">
+            </div>
+            <div class="tool-row filter-row">
+              <label>Kontrast <span id="fval-contrast">0</span></label>
+              <input type="range" id="fslider-contrast" min="-100" max="100" value="0" oninput="setFilter('contrast', this.value)">
+            </div>
+            <div class="tool-row filter-row">
+              <label>Stíny <span id="fval-shadows">0</span></label>
+              <input type="range" id="fslider-shadows" min="-100" max="100" value="0" oninput="setFilter('shadows', this.value)">
+            </div>
+            <div class="tool-row filter-row">
+              <label>Světla <span id="fval-highlights">0</span></label>
+              <input type="range" id="fslider-highlights" min="-100" max="100" value="0" oninput="setFilter('highlights', this.value)">
+            </div>
+            <div class="tool-row filter-row">
+              <label>Černý bod <span id="fval-blackPoint">0</span></label>
+              <input type="range" id="fslider-blackPoint" min="0" max="120" value="0" oninput="setFilter('blackPoint', this.value)">
+            </div>
+            <div class="tool-row filter-row">
+              <label>Bílý bod <span id="fval-whitePoint">255</span></label>
+              <input type="range" id="fslider-whitePoint" min="135" max="255" value="255" oninput="setFilter('whitePoint', this.value)">
+            </div>
+          </div>
+        </details>
+
+        <details class="editor-panel">
+          <summary>🎨 Barva</summary>
+          <div class="editor-panel-body">
+            <div class="tool-row filter-row">
+              <label>Sytost <span id="fval-saturation">0</span></label>
+              <input type="range" id="fslider-saturation" min="-100" max="100" value="0" oninput="setFilter('saturation', this.value)">
+            </div>
+            <div class="tool-row filter-row">
+              <label>Živost <span id="fval-vibrance">0</span></label>
+              <input type="range" id="fslider-vibrance" min="-100" max="100" value="0" oninput="setFilter('vibrance', this.value)">
+            </div>
+            <div class="tool-row filter-row">
+              <label>Teplota <span id="fval-temp">0</span></label>
+              <input type="range" id="fslider-temp" min="-100" max="100" value="0" oninput="setFilter('temp', this.value)">
+            </div>
+          </div>
+        </details>
+
+        <details class="editor-panel">
+          <summary>💫 Efekty</summary>
+          <div class="editor-panel-body">
+            <div class="tool-row filter-row">
+              <label>Vinětace <span id="fval-vignette">0</span></label>
+              <input type="range" id="fslider-vignette" min="0" max="100" value="0" oninput="setFilter('vignette', this.value)">
+            </div>
+            <div class="tool-row filter-row">
+              <label>Doostření <span id="fval-sharpen">0</span></label>
+              <input type="range" id="fslider-sharpen" min="0" max="100" value="0" oninput="setFilter('sharpen', this.value)">
+            </div>
+            <div class="tool-row filter-row">
+              <label>Odšumění <span id="fval-denoise">0</span></label>
+              <input type="range" id="fslider-denoise" min="0" max="100" value="0" oninput="setFilter('denoise', this.value)">
+            </div>
+          </div>
+        </details>
+
+        <details class="editor-panel">
+          <summary>📤 Export</summary>
+          <div class="editor-panel-body">
+            <div class="tool-row">
+              <button class="btn btn-sm btn-blue" id="ex-max" onclick="setExport('max')">Max</button>
+              <button class="btn btn-sm" id="ex-2000" onclick="setExport('2000')">2000 px</button>
+              <button class="btn btn-sm" id="ex-fullhd" onclick="setExport('fullhd')">Full HD</button>
+            </div>
+            <p style="font-size:11.5px;color:var(--text-faint);margin:0"><b>Max</b> = původní rozlišení · <b>2000 px</b> = delší strana 2000 px · <b>Full HD</b> = nejvýš 1920 × 1080.</p>
+            <div class="me-only me-save-choice">
+              <div class="me-save-title">Jak uložit?</div>
+              <button class="me-big go" onclick="saveEditor('new')"><b>💾 Uložit jako novou</b><small>Originál v galerii zůstane, přibude upravená kopie.</small></button>
+              <button class="me-big warn" onclick="if(confirm('Přepsat originál? Nejde to vrátit.'))saveEditor('replace')"><b>♻️ Přepsat originál</b><small>Nahradí původní fotku upravenou. Nejde vrátit.</small></button>
+            </div>
+          </div>
+        </details>
+
+      </div>
+
+      <div class="editor-preview" id="editPreview">
+        <img id="editImg" src="" alt="">
+        <div class="crop-layer" id="cropLayer" style="display:none">
+          <div class="crop-mask" id="maskTop"></div>
+          <div class="crop-mask" id="maskBottom"></div>
+          <div class="crop-mask" id="maskLeft"></div>
+          <div class="crop-mask" id="maskRight"></div>
+          <div class="crop-rect" id="cropRect">
+            <div class="crop-grid"></div>
+            <div class="crop-handle" data-dir="nw"></div>
+            <div class="crop-handle" data-dir="n"></div>
+            <div class="crop-handle" data-dir="ne"></div>
+            <div class="crop-handle" data-dir="w"></div>
+            <div class="crop-handle" data-dir="e"></div>
+            <div class="crop-handle" data-dir="sw"></div>
+            <div class="crop-handle" data-dir="s"></div>
+            <div class="crop-handle" data-dir="se"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="editor-footer">
+      <button class="btn" style="margin-right:auto" onmousedown="showBeforePreview(true)" onmouseup="showBeforePreview(false)" onmouseleave="showBeforePreview(false)" ontouchstart="showBeforePreview(true)" ontouchend="showBeforePreview(false)" title="Podrž pro zobrazení originálu bez úprav">👁 Podržet = Před</button>
+      <button class="btn btn-green" onclick="saveEditor('replace')">💾 Přepsat originál</button>
+      <button class="btn btn-blue" onclick="saveEditor('new')">💾 Uložit jako novou</button>
+      <button class="btn btn-red" onclick="closeEditor()">Zavřít</button>
+    </div>
+  </div>
+</div>
+<div id="ofToast"></div>
+<script src="offline-photo-editor.js?v=1"></script>
+<script src="photo-retouch-admin.js?v=1"></script>
+<script src="mobile-photo-editor.js?v=6"></script>
+</body>
+</html>
