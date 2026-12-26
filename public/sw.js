@@ -31,7 +31,7 @@
    Při každé výraznější změně webu zvyš SW_VERSION o kousek níž — vynutí
    to smazání staré cache a čerstvé stažení všeho. */
 
-const SW_VERSION = 'v154';
+const SW_VERSION = 'v155';
 const SHELL_CACHE = 'zajda-shell-' + SW_VERSION;
 const RUNTIME_CACHE = 'zajda-runtime-' + SW_VERSION;
 // Články uložené čtenářem „na offline“ (offline-save.js). Jméno je bez verze,
@@ -46,6 +46,13 @@ const SHARE_CACHE = 'zajda-share-inbox';
 // dole) — jinak zůstanou tyhle přesné URL v cache navždy (cache-first).
 const ASSET_VERSION = '20261035';
 
+// Cloudflare Pages přesměrovává /x.html -> /x. Přesměrovanou odpověď prohlížeč nepustí jako odpověď na navigaci
+// („redirected response was used for a request whose redirect mode is not follow“), proto ji přebalíme na čistou.
+async function cleanResp(r) {
+  if (!r || !r.redirected) return r;
+  const body = await r.blob();
+  return new Response(body, { status: r.status === 0 ? 200 : r.status, statusText: r.statusText, headers: r.headers });
+}
 const OFFLINE_EDITOR_SHARED = ['/admin/style.css', '/admin/photo-retouch-admin.js', '/admin/mobile-photo-editor.js'];
 const SHELL_URLS = [
   // Aplikace „Tvořit offline“ — musí být v cache vždy (otevírá se v cizině bez dat), proto se stahuje už při instalaci SW.
@@ -76,7 +83,7 @@ self.addEventListener('install', function (event) {
         });
         return Promise.all(
           SHELL_URLS.map(function (url) {
-            return cache.add(url).catch(function (e) {
+            return fetch(url, { cache: 'reload' }).then(function (r) { if (!r || !r.ok) throw new Error('HTTP ' + (r && r.status)); return cleanResp(r); }).then(function (r) { return cache.put(url, r); }).catch(function (e) {
               console.warn('SW: nepodařilo se předehřát', url, e);
             });
           })
@@ -136,17 +143,19 @@ self.addEventListener('fetch', function (event) {
 
   // Tvořit offline: cache napřed (žádné stahování 140 kB při každém otevření přes mobilní data).
   // Novou verzi si aplikace stáhne sama jen na Wi‑Fi nebo na klepnutí na „Aktualizovat“ (adresa s ?fresh=1).
-  if (sameOrigin && (url.pathname === '/admin/offline.html' || url.pathname === '/admin/offline.webmanifest' || url.pathname === '/admin/offline-editor.html' || url.pathname === '/admin/offline-photo-editor.js')) {
+  if (sameOrigin && (url.pathname === '/admin/offline.html' || url.pathname === '/admin/offline' || url.pathname === '/admin/offline-editor.html' || url.pathname === '/admin/offline-editor' || url.pathname === '/admin/offline.webmanifest' || url.pathname === '/admin/offline-photo-editor.js')) {
     event.respondWith((async function () {
-      const cache = await caches.open(SHELL_CACHE), key = url.origin + url.pathname;
+      const cache = await caches.open(SHELL_CACHE);
+      const path = url.pathname === '/admin/offline' ? '/admin/offline.html' : url.pathname === '/admin/offline-editor' ? '/admin/offline-editor.html' : url.pathname;
+      const key = url.origin + path;
       if (url.searchParams.has('fresh')) {
-        const fresh = await fetch(key, { cache: 'reload' });
+        const fresh = await cleanResp(await fetch(key, { cache: 'reload' }));
         if (isCacheable(fresh)) await cache.put(key, fresh.clone());
         return fresh;
       }
       const hit = await cache.match(key);
-      if (hit) return hit;
-      const net = await fetch(key); if (isCacheable(net)) cache.put(key, net.clone());
+      if (hit) return cleanResp(hit);
+      const net = await cleanResp(await fetch(key)); if (isCacheable(net)) cache.put(key, net.clone());
       return net;
     })());
     return;
@@ -156,7 +165,7 @@ self.addEventListener('fetch', function (event) {
     event.respondWith((async function () {
       const cache = await caches.open(SHELL_CACHE), key = url.origin + url.pathname + '?offline-editor';
       const hit = await cache.match(key); if (hit) return hit;
-      const net = await fetch(event.request); if (isCacheable(net)) cache.put(key, net.clone());
+      const net = await cleanResp(await fetch(event.request)); if (isCacheable(net)) cache.put(key, net.clone());
       return net;
     })());
     return;
