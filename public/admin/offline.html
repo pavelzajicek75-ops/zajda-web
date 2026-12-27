@@ -92,7 +92,7 @@
     .tiles button { min-height: 116px; flex-direction: column; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 6px; background: var(--surface-2); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-lg); }
     .tiles button b { font-size: 34px; line-height: 1; } .tiles button small { color: var(--mute); font-weight: 400; font-size: 12px; }
     .tiles button.go { background: var(--ember); color: #1a0d00; border-color: var(--ember); } .tiles button.go small { color: #4a2400; }
-    .tiles button:hover { border-color: var(--ember); }
+    .tiles button:hover { border-color: var(--ember); } .tiles button.go { grid-column: 1 / -1; min-height: 84px; }
     #moreBtn { margin-top: 12px; width: 100%; }
     #homeBack { display: none; margin: 12px 0 0; } body.simple.work #homeBack { display: inline-block; }
   </style>
@@ -127,6 +127,7 @@
       <button type="button" id="tNote"><b>📝</b>Poznámka<small>text, čas a poloha</small></button>
       <button type="button" id="tPhoto"><b>📷</b>Fotka<small>rychlý zápis i s fotkou</small></button>
       <button type="button" id="tArt"><b>✍️</b>Článek<small>psát, z poznámek dne</small></button>
+      <button type="button" id="tTl"><b>🌌</b>Timeline<small>milník s fotkami</small></button>
       <button type="button" id="tSend" class="go"><b>📤</b>Odeslat<small>zkontrolovat a poslat</small></button>
     </div>
     <button type="button" class="sec" id="moreBtn">Víc možností ▾</button>
@@ -1586,7 +1587,7 @@
   $('modeBtn').onclick = function () { setMode(simpleOn() ? 'full' : 'simple'); };
   $('moreBtn').onclick = function () { setMode('full'); };
   $('tNote').onclick = function () { openQuick(''); }; $('tPhoto').onclick = function () { openQuick(''); };
-  $('tArt').onclick = function () { goWork('article'); }; $('tSend').onclick = function () { openSend(); };
+  $('tArt').onclick = function () { goWork('article'); }; $('tTl').onclick = function () { goWork('milestone'); }; $('tSend').onclick = function () { openSend(); };
   $('homeBack').onclick = function () { closeForm(); document.body.classList.remove('work'); homeStat(); window.scrollTo(0, 0); };
   var _dl0 = drawList; drawList = async function () { var r = await _dl0.apply(this, arguments); homeStat(); return r; };
   applyMode();
