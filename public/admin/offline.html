@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <link rel="manifest" href="/admin/offline.webmanifest">
-  <meta name="theme-color" content="#0b0b1a">
+  <meta name="theme-color" content="#0a0f1c">
+  <link rel="stylesheet" href="/fonts.css?v=20261035">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <title>Tvořit offline — Zajda</title>
   <style>
@@ -57,20 +58,57 @@
     .tabs button { padding: 6px 4px; font-size: 13px; }
     details.card summary { list-style: none; }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; } .chips button { min-height: 30px; padding: 2px 10px; font-size: 13px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
+
+    /* === vzhled shodný s administrací (style.css): tokeny, písma, lišta, tlačítka === */
+    :root { --bg:#0a0f1c; --surface:#131a2c; --surface-2:#1a2338; --surface-3:#212c46; --panel:#131a2c; --line:#263252; --border-soft:rgba(255,255,255,.07); --ink:#eef1f8; --mute:#92a0bc; --ember:#ff7a1a; --accent-soft:rgba(255,122,26,.16); --ok:#34d399; --red:#f75c5c; --r-sm:8px; --r-md:12px; --r-lg:18px; --shadow-sm:0 2px 8px rgba(0,0,0,.28); --ease:cubic-bezier(.22,1,.36,1); }
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); padding: 0 0 70px; }
+    main { padding: 0 14px; }
+    h1, h2, .brandT { font-family: 'Space Grotesk', 'Inter', sans-serif; letter-spacing: -.01em; }
+    input, select, textarea { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-sm); }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--ember); box-shadow: 0 0 0 3px var(--accent-soft); }
+    button { font-family: inherit; font-weight: 600; font-size: 14px; border-radius: var(--r-sm); color: #1a0d00; background: var(--ember); transition: background .15s var(--ease), transform .12s var(--ease), box-shadow .15s var(--ease); }
+    button:hover { background: #ff8f3d; transform: translateY(-1px); box-shadow: 0 6px 20px rgba(255,122,26,.25); } button:active { transform: none; box-shadow: none; }
+    button.sec, .tb button, .days button, .chips button { background: var(--surface-3); color: var(--ink); border: 1px solid var(--line); }
+    button.sec:hover, .tb button:hover, .days button:hover, .chips button:hover { background: #283252; border-color: #5b6584; box-shadow: var(--shadow-sm); }
+    .card, .it, .msg, #oEd, .build { background: var(--surface); border-color: var(--line); border-radius: var(--r-md); }
+    .bar { top: 0; margin: 0 -14px 4px; padding: 0 14px 8px; background: var(--surface); border-bottom: 1px solid var(--border-soft); }
+    .bar > b { display: inline-flex; align-items: center; gap: 8px; padding-top: 12px; font-family: 'Space Grotesk', 'Inter', sans-serif; letter-spacing: -.01em; }
+    .bar > b::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--ember); box-shadow: 0 0 10px var(--ember); }
+    .tabs { gap: 2px; margin: 6px 0 6px; border-bottom: 1px solid var(--border-soft); }
+    .tabs button { background: transparent; border: 0; border-bottom: 2.5px solid transparent; border-radius: 0; color: var(--mute); box-shadow: none; transform: none; }
+    .tabs button:hover { background: transparent; color: var(--ink); box-shadow: none; }
+    .tabs button.on { background: transparent; color: var(--ember); border-bottom-color: var(--ember); }
+    a { color: var(--ember); }
+    /* === jednoduchý režim === */
+    #home { display: none; margin-top: 12px; }
+    body.simple #home { display: block; } body.simple .tabs, body.simple #setDet, body.simple #pubLbl, body.simple #fab, body.simple .bar .row { display: none !important; }
+    .wx, #sum { color: var(--mute); font-size: 13px; } #sum { margin-top: 4px; }
+    body.simple:not(.work) #list, body.simple:not(.work) #report:empty { display: none; }
+    body.simple:not(.work) #list { display: none !important; }
+    #homeStat { padding: 10px 12px; border-radius: var(--r-md); font-size: 14px; background: var(--surface); border: 1px solid var(--line); }
+    #homeStat.ok { color: var(--ok); border-color: rgba(52,211,153,.4); } #homeStat.wait { color: #ffc857; border-color: rgba(255,200,87,.4); }
+    .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+    .tiles button { min-height: 116px; flex-direction: column; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 6px; background: var(--surface-2); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-lg); }
+    .tiles button b { font-size: 34px; line-height: 1; } .tiles button small { color: var(--mute); font-weight: 400; font-size: 12px; }
+    .tiles button.go { background: var(--ember); color: #1a0d00; border-color: var(--ember); } .tiles button.go small { color: #4a2400; }
+    .tiles button:hover { border-color: var(--ember); }
+    #moreBtn { margin-top: 12px; width: 100%; }
+    #homeBack { display: none; margin: 12px 0 0; } body.simple.work #homeBack { display: inline-block; }
   </style>
 </head>
 <body>
 <main>
   <div class="bar">
     <b style="font-size:19px">✍️ Tvořit offline</b> <span class="wx" id="net"></span>
+    <button type="button" class="sec sm" id="modeBtn" style="float:right;margin-top:10px" data-help="Přepíná mezi jednoduchým režimem (4 velká tlačítka) a plným (všechny záložky a nástroje).">⚙️ Víc</button>
     <div class="tabs"><button type="button" data-tab="article" class="on">📝 Články</button><button type="button" data-tab="photos">🖼️ Galerie</button><button type="button" data-tab="milestone">🌌 Milníky</button><button type="button" data-tab="tools">🧰 Nástroje</button></div>
     <div class="row" style="margin-top:6px"><button type="button" class="sec" id="updBtn">🔄 Aktualizovat</button><button type="button" id="sendBtn">📤 Odeslat na web</button></div>
-    <label style="display:flex;gap:8px;align-items:center;font-weight:500;margin:8px 0 0"><input type="checkbox" id="pubAll" style="width:auto"> Odeslané články rovnou zveřejnit (jinak koncepty)</label>
+    <label id="pubLbl" style="display:flex;gap:8px;align-items:center;font-weight:500;margin:8px 0 0"><input type="checkbox" id="pubAll" style="width:auto"> Odeslané články rovnou zveřejnit (jinak koncepty)</label>
     <div class="wx" id="updInfo" style="margin-top:4px"></div>
     <div id="sum" style="margin-top:6px;font-size:14px"></div>
     <div id="batInfo" class="sub" style="display:none;margin-top:6px;color:var(--ember)"></div>
     <div id="prog" style="display:none;margin-top:6px"><div class="pb"><i></i></div><div class="wx"></div></div>
-    <details style="margin-top:6px"><summary style="cursor:pointer;color:var(--mute);font-size:14px">⚙️ Velikost a kvalita fotek (stejné jako v administraci)</summary>
+    <details id="setDet" style="margin-top:6px"><summary style="cursor:pointer;color:var(--mute);font-size:14px">⚙️ Velikost a kvalita fotek (stejné jako v administraci)</summary>
       <div class="row"><div><label for="usRes">Rozlišení (delší strana)</label><select id="usRes"><option value="1000">1000 px</option><option value="2000">2000 px</option><option value="4000">4000 px</option><option value="0">Originál</option></select></div>
       <div><label for="usQ">Kvalita</label><select id="usQ"><option value="0.7">70 %</option><option value="0.85">85 %</option><option value="0.95">95 %</option><option value="0.99">99 %</option></select></div></div>
       <label for="ofNet">Odesílání přes mobilní data</label><select id="ofNet"><option value="ask">Vždy se zeptat (Wi‑Fi bez ptaní)</option><option value="wifi">Jen přes Wi‑Fi</option></select>
@@ -82,6 +120,17 @@
       <p class="sub" style="margin:6px 0 0">Stejné volby i výpočet jako při nahrávání v administraci. Náhled se vždy dělá v 320 px a kvalitě 72 %.</p>
     </details>
   </div>
+  <div id="home">
+    <div id="homeStat">…</div>
+    <div class="tiles">
+      <button type="button" id="tNote"><b>📝</b>Poznámka<small>text, čas a poloha</small></button>
+      <button type="button" id="tPhoto"><b>📷</b>Fotka<small>vyfotit nebo z galerie</small></button>
+      <button type="button" id="tArt"><b>✍️</b>Článek<small>psát, z poznámek dne</small></button>
+      <button type="button" id="tSend" class="go"><b>📤</b>Odeslat<small>zkontrolovat a poslat</small></button>
+    </div>
+    <button type="button" class="sec" id="moreBtn">Víc možností ▾</button>
+  </div>
+  <button type="button" class="sec sm" id="homeBack">← Domů</button>
   <div class="card" id="loginBox" style="display:none;border-color:var(--ember)">
     <b>🔑 Přihlášení k odeslání</b>
     <input id="lgUser" placeholder="Uživatel" autocomplete="username" style="margin-top:8px">
@@ -1527,6 +1576,19 @@
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   $('fab').onclick = function () { openQuick(''); };
   setTimeout(function () { showRemind(false); }, 900); setInterval(function () { showRemind(false); }, 600000); document.addEventListener('visibilitychange', function () { if (!document.hidden) showRemind(false); });
+  /* jednoduchý / plný režim */
+  function simpleOn() { try { return localStorage.getItem('ofMode') !== 'full'; } catch (e) { return true; } }
+  function applyMode() { var sm = simpleOn(); document.body.classList.toggle('simple', sm); if (!sm) document.body.classList.remove('work'); $('modeBtn').textContent = sm ? '⚙️ Víc' : '✨ Zjednodušit'; $('moreBtn').textContent = 'Víc možností ▾'; homeStat(); }
+  function setMode(m) { try { localStorage.setItem('ofMode', m); } catch (e) {} applyMode(); }
+  async function homeStat() { var h = $('homeStat'); if (!h) return; var d = await daySummary(); if (!d.pend) { h.className = 'ok'; h.id = 'homeStat'; h.textContent = '✅ Všechno odesláno' + (d.notes || d.photos ? ' · dnes ' + d.notes + ' ' + cz(d.notes, 'poznámka', 'poznámky', 'poznámek') + ', ' + d.photos + ' ' + cz(d.photos, 'fotka', 'fotky', 'fotek') : ''); } else { h.className = 'wait'; h.textContent = '🕓 Čeká ' + d.pend + ' ' + cz(d.pend, 'věc', 'věci', 'věcí') + ' (≈ ' + mbf(d.bytes) + ') · dnes ' + d.notes + ' ' + cz(d.notes, 'poznámka', 'poznámky', 'poznámek') + ', ' + d.photos + ' ' + cz(d.photos, 'fotka', 'fotky', 'fotek'); } }
+  function goWork(t) { document.body.classList.add('work'); switchTab(t); window.scrollTo(0, 0); }
+  $('modeBtn').onclick = function () { setMode(simpleOn() ? 'full' : 'simple'); };
+  $('moreBtn').onclick = function () { setMode('full'); };
+  $('tNote').onclick = function () { openQuick(''); }; $('tPhoto').onclick = function () { openQuick('photo'); };
+  $('tArt').onclick = function () { goWork('article'); }; $('tSend').onclick = function () { openSend(); };
+  $('homeBack').onclick = function () { closeForm(); document.body.classList.remove('work'); homeStat(); window.scrollTo(0, 0); };
+  var _dl0 = drawList; drawList = async function () { var r = await _dl0.apply(this, arguments); homeStat(); return r; };
+  applyMode();
   loadLists(); showWhen(); drawList(); if (netKind() !== 'cell') refresh(true);
   (function () { var m = /[#&]quick=(\w+)/.exec(location.hash || ''); if (m) { try { history.replaceState(null, '', location.pathname); } catch (e) {} setTimeout(function () { openQuick(m[1] === 'photo' ? 'photo' : ''); }, 400); } })();
 })();
