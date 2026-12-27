@@ -81,7 +81,8 @@
     a { color: var(--ember); }
     /* === jednoduchý režim === */
     #home { display: none; margin-top: 12px; }
-    body.simple #home { display: block; } body.simple .tabs, body.simple #setDet, body.simple #pubLbl, body.simple #fab, body.simple .bar .row { display: none !important; }
+    body.simple #home { display: block; } body.simple .tabs, body.simple #setDet, body.simple #pubLbl, body.simple #fab, body.simple #sendBtn { display: none !important; }
+    body.simple .bar .row { grid-template-columns: 1fr; } body.simple #updBtn { width: 100%; }
     .wx, #sum { color: var(--mute); font-size: 13px; } #sum { margin-top: 4px; }
     body.simple:not(.work) #list, body.simple:not(.work) #report:empty { display: none; }
     body.simple:not(.work) #list { display: none !important; }
@@ -124,7 +125,7 @@
     <div id="homeStat">…</div>
     <div class="tiles">
       <button type="button" id="tNote"><b>📝</b>Poznámka<small>text, čas a poloha</small></button>
-      <button type="button" id="tPhoto"><b>📷</b>Fotka<small>vyfotit nebo z galerie</small></button>
+      <button type="button" id="tPhoto"><b>📷</b>Fotka<small>rychlý zápis i s fotkou</small></button>
       <button type="button" id="tArt"><b>✍️</b>Článek<small>psát, z poznámek dne</small></button>
       <button type="button" id="tSend" class="go"><b>📤</b>Odeslat<small>zkontrolovat a poslat</small></button>
     </div>
@@ -1584,7 +1585,7 @@
   function goWork(t) { document.body.classList.add('work'); switchTab(t); window.scrollTo(0, 0); }
   $('modeBtn').onclick = function () { setMode(simpleOn() ? 'full' : 'simple'); };
   $('moreBtn').onclick = function () { setMode('full'); };
-  $('tNote').onclick = function () { openQuick(''); }; $('tPhoto').onclick = function () { openQuick('photo'); };
+  $('tNote').onclick = function () { openQuick(''); }; $('tPhoto').onclick = function () { openQuick(''); };
   $('tArt').onclick = function () { goWork('article'); }; $('tSend').onclick = function () { openSend(); };
   $('homeBack').onclick = function () { closeForm(); document.body.classList.remove('work'); homeStat(); window.scrollTo(0, 0); };
   var _dl0 = drawList; drawList = async function () { var r = await _dl0.apply(this, arguments); homeStat(); return r; };
